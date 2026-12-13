@@ -15,7 +15,7 @@ export default async function handler(req,res){
    })
   });
   if(!response.ok)throw new Error("TradingView scanner HTTP "+response.status);
-  const payload=await response.json(),rows=(payload.data||[]).map(x=>({symbol:x.s,change:Number(x.d?.[2])})).filter(x=>Number.isFinite(x.change));
+  const payload=await response.json(),rows=(payload.data||[]).map(x=>({symbol:x.s,rawChange:x.d?.[2],change:Number(x.d?.[2])})).filter(x=>x.rawChange!==null&&x.rawChange!==undefined&&Number.isFinite(x.change));
   const advances=rows.filter(x=>x.change>0).length,declines=rows.filter(x=>x.change<0).length,unchanged=rows.filter(x=>x.change===0).length,total=rows.length;
   if(!total)throw new Error("No IDX stocks returned by scanner");
   return res.status(200).json({status:"ok",source:"TradingView market scanner",updatedAt:new Date().toISOString(),total,advances,declines,unchanged,advancePct:advances/total*100,declinePct:declines/total*100,note:"Breadth dihitung dari saham IDX yang tersedia pada scanner; cakupan dapat berbeda dari seluruh efek tercatat."});
