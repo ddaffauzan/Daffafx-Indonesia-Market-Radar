@@ -75,15 +75,20 @@ mountTradingView();
 
 async function loadIndexQuote(){
  const cards=[...document.querySelectorAll('#overview .metric')];
+ const symbolMap={'IHSG':'^JKSE','LQ45':'^JKLQ45','IDX30':'IDX30.JK'};
  try{
-  const r=await fetch('/api/market/quote?symbol=%5EJKSE',{cache:'no-store'}),j=await r.json();
-  const x=(j.data||[]).find(v=>v.status==='ok');
-  const ihsg=cards.find(c=>c.querySelector('label')?.textContent.trim()==='IHSG');
-  if(ihsg&&x){
-   ihsg.querySelector('strong').textContent=x.price==null?'—':Number(x.price).toLocaleString('id-ID');
-   ihsg.querySelector('.tiny').textContent=(x.changePct==null?'Perubahan belum tersedia':(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%')+' · Yahoo Finance · '+(x.marketTime?new Date(x.marketTime).toLocaleString('id-ID'):'waktu tidak tersedia');
+  const symbols=Object.values(symbolMap).map(encodeURIComponent).join(',');
+  const r=await fetch('/api/market/quote?symbol='+symbols,{cache:'no-store'}),j=await r.json();
+  for(const [label,symbol] of Object.entries(symbolMap)){
+   const card=cards.find(c=>c.querySelector('label')?.textContent.trim()===label);
+   const x=(j.data||[]).find(v=>v.symbol===symbol&&v.status==='ok');
+   if(!card)continue;
+   if(x){
+    card.querySelector('strong').textContent=x.price==null?'—':Number(x.price).toLocaleString('id-ID',{maximumFractionDigits:2});
+    card.querySelector('.tiny').textContent=(x.changePct==null?'Perubahan belum tersedia':(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%')+' · Yahoo Finance · tertunda · '+(x.marketTime?new Date(x.marketTime).toLocaleString('id-ID'):'waktu tidak tersedia');
+   }else card.querySelector('.tiny').textContent='Quote belum tersedia dari Yahoo Finance.';
   }
- }catch(e){console.warn('Index quote unavailable',e)}
+ }catch(e){console.warn('Index quotes unavailable',e)}
 }
 loadIndexQuote();setInterval(loadIndexQuote,60000);
 
