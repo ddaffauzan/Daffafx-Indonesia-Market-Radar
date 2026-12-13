@@ -184,11 +184,18 @@ async function loadStocks(){
   const response=await fetch('/api/stocks',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
   const payload=await response.json();if(!Array.isArray(payload.data)||!payload.data.length)throw new Error('Direktori kosong');
   stockUniverse=payload.data;stockVisible=60;renderStocks();
+  try{localStorage.setItem('daffafx-idx-directory-v1',JSON.stringify({data:payload.data,source:payload.source,updatedAt:payload.updatedAt}))}catch(e){}
   document.getElementById('stockMeta').textContent='Sumber: '+payload.source+' · '+payload.count.toLocaleString('id-ID')+' emiten · diperiksa '+new Date(payload.updatedAt).toLocaleString('id-ID')+'. Data identitas emiten, bukan harga real-time.';
  }catch(err){
-  document.getElementById('stockCount').textContent='Tidak tersedia';
-  body.innerHTML='<tr><td colspan="6" class="empty">Direktori emiten gagal dimuat. Periksa koneksi lalu tekan Refresh. Tidak ada data contoh yang ditampilkan.</td></tr>';
-  document.getElementById('stockMeta').textContent='Koneksi direktori gagal. Harga dan sektor tetap tidak diisi tanpa sumber.';
+  let cached=null;try{cached=JSON.parse(localStorage.getItem('daffafx-idx-directory-v1')||'null')}catch(e){}
+  if(cached&&Array.isArray(cached.data)&&cached.data.length){
+   stockUniverse=cached.data;stockVisible=60;renderStocks();
+   document.getElementById('stockMeta').textContent='Koneksi sumber sedang gagal. Menampilkan cache terakhir dari '+(cached.source||'direktori emiten')+' · '+new Date(cached.updatedAt).toLocaleString('id-ID')+'. Data cache bukan pembaruan terbaru.';
+  }else{
+   document.getElementById('stockCount').textContent='Tidak tersedia';
+   body.innerHTML='<tr><td colspan="6" class="empty">Direktori emiten gagal dimuat. Periksa koneksi lalu tekan Refresh. Tidak ada data contoh yang ditampilkan.</td></tr>';
+   document.getElementById('stockMeta').textContent='Koneksi direktori gagal. Harga dan sektor tetap tidak diisi tanpa sumber.';
+  }
  }
 }
 document.getElementById('stockSearchBtn').addEventListener('click',()=>{stockVisible=60;renderStocks()});
