@@ -16,12 +16,13 @@ export default async function handler(req,res){
   });
   if(!response.ok)throw new Error("TradingView scanner HTTP "+response.status);
   const payload=await response.json(),lookup=new Map((payload.data||[]).map(row=>[String(row.s||"").replace(/^IDX:/,""),row.d||[]]));
+  const numeric=value=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
   const data=sectors.map(([code,name])=>{
    const row=lookup.get(code)||[];
-   const price=Number.isFinite(Number(row[1]))?Number(row[1]):null;
-   const changePct=Number.isFinite(Number(row[2]))?Number(row[2]):null;
-   const changeAbs=Number.isFinite(Number(row[3]))?Number(row[3]):null;
-   const volume=Number.isFinite(Number(row[4]))?Number(row[4]):null;
+   const price=numeric(row[1]);
+   const changePct=numeric(row[2]);
+   const changeAbs=numeric(row[3]);
+   const volume=numeric(row[4]);
    return {code,name,price,changePct,changeAbs,volume,available:price!==null,source:"TradingView IDX market scanner",sourceUrl:"https://www.tradingview.com/symbols/IDX-"+code+"/"};
   });
   const available=data.filter(x=>x.available).length;
