@@ -42,24 +42,11 @@ async function idxOfficialDirectory() {
   if (!data.length) throw new Error("IDX directory returned no valid issuers");
   return { data, source: "IDX Listed Company Directory" };
 }
-async function apiCoDirectory() {
-  const key = process.env.API_CO_ID_KEY;
-  if (!key) throw new Error("API_CO_ID_KEY not configured");
-  const r = await timedFetch("https://use.api.co.id/idx/v2/instruments", {
-    headers: { accept: "application/json", "x-api-co-id": key }
-  }, 3500);
-  if (!r.ok) throw new Error("Api.co.id HTTP " + r.status);
-  const body = await r.json();
-  const rows = body?.data?.data || body?.data?.items || body?.data || [];
-  const data = normalize(Array.isArray(rows) ? rows : []);
-  if (!data.length) throw new Error("Api.co.id returned no valid instruments");
-  return { data, source: "Api.co.id IDX Instruments" };
-}
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=21600");
   // Run fallbacks concurrently so the slowest provider cannot exceed the function timeout.
-  const attempts = await Promise.allSettled([apiCoDirectory(), idxApiDirectory(), idxOfficialDirectory()]);
+  const attempts = await Promise.allSettled([idxApiDirectory(), idxOfficialDirectory()]);
   const success = attempts.find(x => x.status === "fulfilled");
   if (success) {
     const result = success.value;
