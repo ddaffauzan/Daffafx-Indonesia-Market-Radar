@@ -26,10 +26,11 @@ Economic indicators have different release schedules (intraday, daily, weekly, m
 ## Environment variables
 Configure these in Vercel → Project → Settings → Environment Variables (Production and Preview):
 - `GEMINI_API_KEY`: required to enable AI issuer discovery and AI issuer analysis. Keep it server-side.
+- `IDXAPI_API_KEY`: required for the AI to fetch issuer ratios, valuation metrics, growth, and quarterly financial statements from IDXAPI. The free tier lists 1,000 requests/month.
 - `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`. Use a model enabled for the Google AI Studio key.
-- `API_CO_ID_KEY`: optional fallback for the IDX instrument directory. The provider documents a free tier with a monthly request quota; paid quote endpoints may require a paid tier.
 
-The directory also tries the public IDXAPI company route and the IDX listed-company endpoint concurrently. Yahoo Finance chart data is used as a reference-price fallback for IHSG and individual issuers; it can be delayed and is not an official real-time BEI feed. Do not treat the widget or Yahoo data as exchange-licensed real-time quotes.
+
+The directory tries the public IDXAPI company route and the IDX listed-company endpoint concurrently. AI issuer analysis can fetch financial ratios, key metrics, growth, and statements from IDXAPI when `IDXAPI_API_KEY` is configured. Yahoo Finance chart data is used as a reference-price fallback for IHSG, LQ45, IDX30, and selected issuers; it can be delayed and is not an official real-time BEI feed. TradingView scanner data is used for IDX-IC sector indices and market breadth; availability and delay follow TradingView coverage.
 
 Never put secrets in browser JavaScript or commit them to GitHub. BPS API integration is a separate step and requires a BPS developer key; World Bank indicators currently provide annual historical macro observations, not monthly real-time releases.
 
