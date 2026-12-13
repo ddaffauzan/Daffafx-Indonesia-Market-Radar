@@ -24,9 +24,14 @@ Economic indicators have different release schedules (intraday, daily, weekly, m
 - Gemini API for grounded AI analysis after market and macro source data are available.
 
 ## Environment variables
-No provider secret is currently required for the TradingView embed or public RSS endpoint.
-When a market provider is selected, add its exact documented key/base URL as server-side Vercel Environment Variables. Do not expose secrets in browser JavaScript or commit them to GitHub.
-For Gemini AI, configure `GEMINI_API_KEY` and `GEMINI_MODEL` after choosing a model available to the account. The AI must cite source records and state when source data is missing.
+Configure these in Vercel → Project → Settings → Environment Variables (Production and Preview):
+- `GEMINI_API_KEY`: required to enable AI issuer discovery and AI issuer analysis. Keep it server-side.
+- `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`. Use a model enabled for the Google AI Studio key.
+- `API_CO_ID_KEY`: optional fallback for the IDX instrument directory. The provider documents a free tier with a monthly request quota; paid quote endpoints may require a paid tier.
+
+The directory also tries the public IDXAPI company route and the IDX listed-company endpoint concurrently. Yahoo Finance chart data is used as a reference-price fallback for IHSG and individual issuers; it can be delayed and is not an official real-time BEI feed. Do not treat the widget or Yahoo data as exchange-licensed real-time quotes.
+
+Never put secrets in browser JavaScript or commit them to GitHub. BPS API integration is a separate step and requires a BPS developer key; World Bank indicators currently provide annual historical macro observations, not monthly real-time releases.
 
 ## Official source directories
 - Bank Indonesia SEKI: https://www.bi.go.id/id/statistik/ekonomi-keuangan/seki/default.aspx
