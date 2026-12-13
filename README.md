@@ -1,1 +1,40 @@
-# DaffaFx Indonesia Market Radar\n\nSeparate Indonesian equities dashboard with a black/gold DaffaFx theme.\n\n## Included\n- Responsive dashboard shell and navigation.\n- Google News RSS search for Indonesian equities and corporate actions, cached for 5 minutes at the edge.\n- Honest empty states for market prices and indices until a licensed data provider is configured.\n- Publisher links and timestamps retained where provided.\n\n## Market data integration\nEvaluate API.co.id IDX or another provider. Before enabling public quotes, verify coverage, quote timestamps, real-time/delayed/EOD classification, rate limits, attribution, and public/commercial display rights. Do not scrape BEI.\n\n## Vercel environment variables (future integration)\n- IDX_API_KEY\n- IDX_API_BASE_URL\n\nDo not add keys until provider endpoints and permissions are verified. Keep secrets server-side; never expose them in browser JavaScript.\n\n## Deploy\nImport this repository as a new Vercel project. Framework: Other; root directory: repository root.\n
+# DaffaFx Indonesia Market Radar
+
+Dark black/gold dashboard for Indonesian equities and macroeconomic monitoring.
+
+## Current interface rebuild
+- Functional navigation for Overview, All Stocks, Watchlist, Live News, Corporate Action, Sector Radar, Indonesia Economy, Global Macro, and Economic Calendar.
+- Official TradingView Advanced Chart embed configured for `IDX:COMPOSITE` (Jakarta Composite Index).
+- Browser-local watchlist add/remove.
+- Multi-topic Google News RSS aggregator covering Indonesian equities, corporate actions, monetary/economic releases, and global macro headlines.
+- Official-source directory for BI, BPS, Ministry of Finance, OJK, IDX, Federal Reserve, BLS, BEA, IMF, and World Bank.
+- Explicit empty states where structured/authorized market datasets are not yet connected. No fabricated prices or macro values.
+
+## Important data limitations
+The TradingView chart is an embedded third-party widget. Market coverage and real-time/delayed status depend on TradingView's exchange data arrangements; an upgraded TradingView profile does not grant real-time website data. For exchange-grade real-time quotes on this website, obtain the appropriate rights directly from the exchange or an authorized vendor.
+
+The news endpoint aggregates Google News RSS. It is secondary news discovery, not an official corporate disclosure feed. Confirm corporate actions against IDX issuer disclosures and original filings.
+
+Economic indicators have different release schedules (intraday, daily, weekly, monthly, quarterly, annual). "All data" coverage requires a maintained indicator catalog, source metadata, release calendar, revision handling, and legally usable data feeds. No single free API guarantees every Indonesian and global indicator in real time.
+
+## Required integrations still pending
+- IDX/authorized vendor API for index constituents, stock quotes, breadth, sector indices, volumes, and corporate disclosures.
+- Structured macroeconomic datasets/API connectors for BI, BPS, Ministry of Finance, OJK, and international sources.
+- Economic calendar provider for actual/forecast/previous values.
+- Gemini API for grounded AI analysis after market and macro source data are available.
+
+## Environment variables
+No provider secret is currently required for the TradingView embed or public RSS endpoint.
+When a market provider is selected, add its exact documented key/base URL as server-side Vercel Environment Variables. Do not expose secrets in browser JavaScript or commit them to GitHub.
+For Gemini AI, configure `GEMINI_API_KEY` and `GEMINI_MODEL` after choosing a model available to the account. The AI must cite source records and state when source data is missing.
+
+## Official source directories
+- Bank Indonesia SEKI: https://www.bi.go.id/id/statistik/ekonomi-keuangan/seki/default.aspx
+- Bank Indonesia SSKI: https://www.bi.go.id/id/statistik/ekonomi-keuangan/sski/Default.aspx
+- BPS: https://www.bps.go.id/
+- Ministry of Finance: https://www.kemenkeu.go.id/
+- OJK: https://www.ojk.go.id/
+- IDX: https://www.idx.co.id/
+
+## Deploy
+Import this repository into Vercel (Framework: Other, root directory: repository root). Each commit to the connected production branch should trigger a deployment according to project settings.
