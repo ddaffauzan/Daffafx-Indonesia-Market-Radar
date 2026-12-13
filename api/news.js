@@ -74,7 +74,8 @@ export default async function handler(req, res) {
     .filter(item => item.title && item.url && !seen.has(item.url) && seen.add(item.url))
     .sort((a, b) => Date.parse(b.published) - Date.parse(a.published))
     .slice(0, 60);
-  const failed = settled.filter(result => result.status === "rejected").length;
+  const failed = settled.slice(0, feeds.length).filter(result => result.status === "rejected").length;
+  const bpsReleaseCount = settled.slice(feeds.length).filter(result => result.status === "fulfilled").flatMap(result => result.value).length;
 
   if (failed) {
     settled.forEach((result, index) => {
@@ -89,6 +90,7 @@ export default async function handler(req, res) {
     items,
     feedsAvailable: feeds.length - failed,
     feedsTotal: feeds.length,
+    bpsReleaseCount,
     updatedAt: new Date().toISOString(),
     message: items.length ? "" : "Feed berita sementara tidak tersedia.",
     note: "RSS berita sekunder; validasi pengumuman melalui penerbit atau dokumen resmi."
