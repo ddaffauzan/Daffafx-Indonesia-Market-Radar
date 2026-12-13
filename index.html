@@ -210,13 +210,17 @@ async function runAiAnalysis(symbol,company=''){
  }catch(e){box.textContent='AI belum dapat menganalisis: '+e.message+'\nPastikan GEMINI_API_KEY dan GEMINI_MODEL sudah diatur di Vercel, lalu deployment terbaru sudah aktif.'}
  finally{button.disabled=false;button.textContent='Analisis AI'}
 }
-document.getElementById('aiAnalyze').addEventListener('click',()=>runAiAnalysis(document.getElementById('aiSymbol').value.trim(),''));
+document.getElementById('aiAnalyze').addEventListener('click',()=>{
+ const raw=document.getElementById('aiSymbol').value.trim();
+ const found=stockUniverse.find(x=>x.ticker.toLowerCase()===raw.toLowerCase()||x.name.toLowerCase().includes(raw.toLowerCase()));
+ runAiAnalysis(found?found.ticker:raw,found?found.name:'');
+});
 async function runAiDiscovery(){
  const box=document.getElementById('aiResult');box.style.display='block';box.textContent='AI sedang mencari emiten yang sesuai kriteria…';
  const button=document.getElementById('aiDiscover');button.disabled=true;button.textContent='Mencari…';
  try{
   if(!stockUniverse.length)throw Error('Direktori emiten belum tersedia. Muat ulang direktori terlebih dahulu.');
-  const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'discover',question:document.getElementById('aiQuestion').value,companies:stockUniverse})});
+  const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'discover',question:[document.getElementById('aiSymbol').value.trim(),document.getElementById('aiQuestion').value.trim()].filter(Boolean).join(' — '),companies:stockUniverse})});
   const j=await r.json();if(!r.ok)throw Error(j.message||'Pencarian AI gagal');
   box.textContent=j.answer+'\n\nKandidat yang diperiksa: '+j.candidates+' · '+new Date(j.updatedAt).toLocaleString('id-ID')+'\nCatatan: '+j.note;
  }catch(e){box.textContent='Pencarian AI belum berhasil: '+e.message}
