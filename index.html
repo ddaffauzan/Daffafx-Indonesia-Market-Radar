@@ -27,7 +27,7 @@
 
 <section class="view" id="sectors"><div class="card"><div class="head"><b>Sector Radar · IDX-IC</b><span>11 SEKTOR</span></div><div class="sourcegrid" id="sectorGrid"></div><div class="notice" style="margin-top:13px">Kinerja, bobot, dan rotasi sektor membutuhkan harga indeks sektoral serta data konstituen. Kartu sektor di bawah adalah navigasi kategori, bukan klaim kinerja terkini.</div></div></section>
 
-<section class="view" id="economy"><div class="card"><div class="head"><b>Indonesia Economic Monitor</b><span>SUMBER PEMERINTAH & OTORITAS</span></div><div class="sourcegrid">
+<section class="view" id="economy"><div class="card"><div class="head"><b>Indonesia Economic Monitor</b><span>WORLD BANK OPEN DATA · UPDATE BERKALA</span></div><div id="idMacroGrid" class="grid"><div class="empty">Mengambil indikator ekonomi Indonesia…</div></div><div class="tiny" style="margin:10px 0 16px">Seri tahunan resmi World Bank. Setiap kartu menampilkan tahun observasi terakhir; ini bukan angka real-time/intraday.</div><div class="sourcegrid">
 <div class="source"><b>Moneter & Suku Bunga</b><p>BI-Rate, suku bunga pasar, uang beredar, kredit, likuiditas, operasi moneter.</p><a href="https://www.bi.go.id/id/statistik/ekonomi-keuangan/seki/default.aspx" target="_blank" rel="noopener">BI · SEKI ↗</a></div>
 <div class="source"><b>Stabilitas Sistem Keuangan</b><p>Perbankan, IKNB, pasar uang/modal, sistem pembayaran, UMKM dan properti.</p><a href="https://www.bi.go.id/id/statistik/ekonomi-keuangan/sski/Default.aspx" target="_blank" rel="noopener">BI · SSKI ↗</a></div>
 <div class="source"><b>Inflasi & Harga Konsumen</b><p>IHK, inflasi inti, volatile food, administered prices, harga produsen.</p><a href="https://www.bps.go.id/" target="_blank" rel="noopener">BPS ↗</a></div>
@@ -39,7 +39,7 @@
 <div class="source"><b>Demografi & Sosial</b><p>Kemiskinan, konsumsi rumah tangga, populasi dan indikator sosial ekonomi.</p><a href="https://www.bps.go.id/" target="_blank" rel="noopener">BPS ↗</a></div>
 </div><div class="notice" style="margin-top:14px">Katalog indikator nasional disiapkan seluas mungkin. Nilai historis, tanggal rilis, satuan, revisi, dan sumber harus diambil dari dataset resmi; belum semua seri terhubung ke dashboard ini.</div></div></section>
 
-<section class="view" id="global"><div class="card"><div class="head"><b>Global Macro Monitor</b><span>FAKTOR EKSTERNAL INDONESIA</span></div><div class="sourcegrid">
+<section class="view" id="global"><div class="card"><div class="head"><b>Global Macro Monitor</b><span>WORLD BANK OPEN DATA · UPDATE BERKALA</span></div><div id="globalMacroGrid" class="grid"><div class="empty">Mengambil indikator global…</div></div><div class="tiny" style="margin:10px 0 16px">Seri tahunan resmi World Bank untuk beberapa ekonomi utama. Untuk suku bunga, CPI bulanan, yield, DXY, komoditas, dan data intraday diperlukan konektor tambahan.</div><div class="sourcegrid">
 <div class="source"><b>Federal Reserve & FOMC</b><p>Fed Funds, keputusan FOMC, dot plot, neraca Fed dan pidato pejabat.</p><a href="https://www.federalreserve.gov/monetarypolicy.htm" target="_blank" rel="noopener">Federal Reserve ↗</a></div>
 <div class="source"><b>US Inflation & Jobs</b><p>CPI, PCE, PPI, NFP, unemployment, jobless claims dan upah.</p><a href="https://www.bls.gov/" target="_blank" rel="noopener">BLS ↗</a> · <a href="https://www.bea.gov/" target="_blank" rel="noopener">BEA ↗</a></div>
 <div class="source"><b>US Treasury & Yield</b><p>US Treasury yields, kurva imbal hasil, debt dan auction.</p><a href="https://home.treasury.gov/" target="_blank" rel="noopener">US Treasury ↗</a></div>
@@ -64,6 +64,25 @@ nav.forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.go)));
 function mountTradingView(){const host=document.getElementById('tvChart');if(!host||host.dataset.loaded)return;host.dataset.loaded='1';host.innerHTML='<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div><div class="tradingview-widget-copyright" style="font-size:10px;padding:5px;color:#888">Chart by <a href="https://www.tradingview.com/symbols/IDX-COMPOSITE/" target="_blank" rel="noopener" style="color:#d6ad55">TradingView</a></div></div>';const s=document.createElement('script');s.type='text/javascript';s.async=true;s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.text=JSON.stringify({autosize:true,symbol:'IDX:COMPOSITE',interval:'D',timezone:'Asia/Jakarta',theme:'dark',style:'1',locale:'id',allow_symbol_change:false,calendar:false,support_host:'https://www.tradingview.com'});host.querySelector('.tradingview-widget-container').appendChild(s)}
 mountTradingView();
+async function loadMacro(){
+ const targets={Indonesia:'idMacroGrid',Global:'globalMacroGrid'};
+ Object.values(targets).forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">Mengambil data dari World Bank…</div>'});
+ try{
+  const response=await fetch('/api/macro',{cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const payload=await response.json();
+  for(const [group,id] of Object.entries(targets)){
+   const el=document.getElementById(id);
+   const rows=(payload.data||[]).filter(x=>x.group===group);
+   el.innerHTML=rows.map(x=>'<div class="card metric"><label>'+safe(x.name)+'</label><strong style="font-size:21px">'+safe(x.display||'—')+'</strong><span class="tiny">Tahun '+safe(x.period||'—')+' · '+safe(x.status==='available'?'Tersedia':'Belum tersedia')+'</span><span class="tiny" style="margin-top:5px"><a href="'+safe(x.sourceUrl)+'" target="_blank" rel="noopener" style="color:#d6ad55">World Bank ↗</a></span></div>').join('')||'<div class="empty">Belum ada observasi untuk seri ini.</div>';
+  }
+  const stamp=new Date(payload.updatedAt).toLocaleString('id-ID');
+  document.getElementById('updated').textContent='Data makro diperiksa '+stamp;
+ }catch(err){
+  for(const id of Object.values(targets)){const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">Koneksi data makro gagal. Coba muat ulang halaman beberapa saat lagi.</div>'}
+ }
+}
+loadMacro();
 const sectors=['Energy','Basic Materials','Industrials','Consumer Non-Cyclicals','Consumer Cyclicals','Healthcare','Financials','Properties & Real Estate','Technology','Infrastructures','Transportation & Logistic'];document.getElementById('sectorGrid').innerHTML=sectors.map((s,i)=>'<div class="source"><b>'+String(i+1).padStart(2,'0')+' · '+s+'</b><p>Indeks sektoral, konstituen, bobot dan kinerja menunggu feed harga sektoral.</p><span class="pill">DATA BELUM TERHUBUNG</span></div>').join('');
 let allNews=[];let activeFilter='all';
 function safe(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
