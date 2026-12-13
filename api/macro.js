@@ -11,7 +11,7 @@ const series = [
   {country:"USA",group:"Global",name:"Pertumbuhan PDB AS",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
   {country:"USA",group:"Global",name:"Inflasi AS",code:"FP.CPI.TOTL.ZG",unit:"%"},
   {country:"USA",group:"Global",name:"Pengangguran AS",code:"SL.UEM.TOTL.ZS",unit:"%"},
-  {country:"USA",group:"Global",name:"Utang pemerintah",code:"GC.DOD.TOTL.GD.ZS",unit:"% PDB"},
+  {country:"USA",group:"Global",name:"Utang pemerintah AS",code:"GC.DOD.TOTL.GD.ZS",unit:"% PDB"},
   {country:"CHN",group:"Global",name:"Pertumbuhan PDB China",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
   {country:"JPN",group:"Global",name:"Pertumbuhan PDB Jepang",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
   {country:"IND",group:"Global",name:"Pertumbuhan PDB India",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
@@ -24,18 +24,23 @@ const fmt = (v,u) => {
   return new Intl.NumberFormat("id-ID",{maximumFractionDigits:2}).format(n)+(u==="%"?"%":u==="% PDB"?"% PDB":"");
 };
 export default async function handler(req,res){
+  res.setHeader("Content-Type","application/json; charset=utf-8");
+  res.setHeader("Cache-Control","s-maxage=21600, stale-while-revalidate=43200");
   const results=await Promise.all(series.map(async s=>{
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),6500);
     try{
-      const url="https://api.worldbank.org/v2/country/"+s.country+"/indicator/"+s.code+"?format=json&per_page=10";
-      const r=await fetch(url,{headers:{"user-agent":"DaffaFxIndonesiaMarketRadar/1.0"}});
-      if(!r.ok) throw new Error("upstream "+r.status);
+      const url="https://api.worldbank.org/v2/country/"+s.country+"/indicator/"+s.code+"?format=json&per_page=15";
+      const r=await fetch(url,{signal:controller.signal,headers:{"accept":"application/json","user-agent":"DaffaFxIndonesiaMarketRadar/1.0"}});
+      if(!r.ok) throw new Error("World Bank HTTP "+r.status);
       const body=await r.json();
       const rows=Array.isArray(body)&&Array.isArray(body[1])?body[1]:[];
-      const latest=rows.find(x=>x.value!==null);
-      return {...s,value:latest?.value??null,period:latest?.date??null,source:"World Bank Open Data",sourceUrl:"https://data.worldbank.org/indicator/"+s.code+"?locations="+s.country,status:latest?"available":"no_observation"};
-    }catch(e){return {...s,value:null,period:null,source:"World Bank Open Data",sourceUrl:"https://data.worldbank.org/indicator/"+s.code+"?locations="+s.country,status:"temporarily_unavailable"}}
+      const latest=rows.find(x=>x.value!==null&&x.value!==undefined);
+      return {...s,value:latest?.value??null,period:latest?.date??null,display:fmt(latest?.value??null,s.unit),source:"World Bank Open Data",sourceUrl:"https://data.worldbank.org/indicator/"+s.code+"?locations="+s.country,status:latest?"available":"no_observation"};
+    }catch(e){
+      return {...s,value:null,period:null,display:"—",source:"World Bank Open Data",sourceUrl:"https://data.worldbank.org/indicator/"+s.code+"?locations="+s.country,status:e.name==="AbortError"?"timeout":"temporarily_unavailable"};
+    }finally{clearTimeout(timeout)}
   }));
-  const data=results.map(x=>({...x,display:fmt(x.value,x.unit)}));
-  res.setHeader("Cache-Control","s-maxage=21600, stale-while-revalidate=43200");
-  res.status(200).json({status:"ok",provider:"World Bank Open Data API",updatedAt:new Date().toISOString(),frequency:"Tahunan; bukan data intraday",data});
+  const available=results.filter(x=>x.status==="available").length;
+  res.status(200).json({status:available?"partial_or_ok":"upstream_unavailable",provider:"World Bank Open Data API",updatedAt:new Date().toISOString(),frequency:"Tahunan; bukan data intraday",available,total:results.length,data:results});
 }
