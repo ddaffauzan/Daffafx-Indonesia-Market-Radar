@@ -8,7 +8,11 @@ Dark black/gold dashboard for Indonesian equities and macroeconomic monitoring.
 - Browser-local watchlist add/remove.
 - Multi-topic Google News RSS aggregator covering Indonesian equities, corporate actions, monetary/economic releases, and global macro headlines.
 - Official-source directory for BI, BPS, Ministry of Finance, OJK, IDX, Federal Reserve, BLS, BEA, IMF, and World Bank.
-- Explicit empty states where structured/authorized market datasets are not yet connected. No fabricated prices or macro values.
+- Reference quotes for IHSG, LQ45, IDX30 and selected liquid issuers through Yahoo Finance (delayed/reference data).
+- IDX-IC sector indices and market breadth through the TradingView market scanner, subject to provider coverage.
+- AI issuer discovery and analysis, with optional IDXAPI ratios, valuation metrics, growth and financial statements.
+- BPS official press-release feed and keyword-based official statistics-table search/viewer when `BPS_API_KEY` is configured.
+- Explicit empty states where a verified provider is unavailable. No fabricated prices or macro values.
 
 ## Important data limitations
 The TradingView chart is an embedded third-party widget. Market coverage and real-time/delayed status depend on TradingView's exchange data arrangements; an upgraded TradingView profile does not grant real-time website data. For exchange-grade real-time quotes on this website, obtain the appropriate rights directly from the exchange or an authorized vendor.
@@ -18,22 +22,22 @@ The news endpoint aggregates Google News RSS. It is secondary news discovery, no
 Economic indicators have different release schedules (intraday, daily, weekly, monthly, quarterly, annual). "All data" coverage requires a maintained indicator catalog, source metadata, release calendar, revision handling, and legally usable data feeds. No single free API guarantees every Indonesian and global indicator in real time.
 
 ## Required integrations still pending
-- IDX/authorized vendor API for index constituents, stock quotes, breadth, sector indices, volumes, and corporate disclosures.
-- Structured macroeconomic datasets/API connectors for BI, BPS, Ministry of Finance, OJK, and international sources.
+- Exchange-licensed real-time quotes, order book, market breadth, and corporate disclosures; current public reference feeds may be delayed and do not replace an IDX license.
+- Normalized BI, BPS, Ministry of Finance, and OJK time-series connectors for all requested macro indicators; the BPS finder currently searches official tables but does not yet normalize every table into dashboard cards.
 - Economic calendar provider for actual/forecast/previous values.
-- Gemini API for grounded AI analysis after market and macro source data are available.
+- AI uses available quote and filing data only. It must label missing source data and must not invent financial metrics or price targets.
 
 ## Environment variables
 Configure these in Vercel → Project → Settings → Environment Variables (Production and Preview):
 - `GEMINI_API_KEY`: required to enable AI issuer discovery and AI issuer analysis. Keep it server-side.
 - `IDXAPI_API_KEY`: optional; enables AI issuer analysis to fetch ratios, valuation metrics, growth, and quarterly financial statements from IDXAPI. The free tier lists 1,000 requests/month.
-- `BPS_API_KEY`: optional; adds official BPS press releases about inflation, poverty, economic growth, and employment to Live News. Get the key from the BPS WebAPI developer portal.
+- `BPS_API_KEY`: optional; adds official BPS press releases and enables the official BPS statistics-table search/viewer for inflation, poverty, economic growth, employment, and other topics. Get the key from the BPS WebAPI developer portal.
 - `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`. Use a model enabled for the Google AI Studio key.
 
 
 The directory tries the public IDXAPI company route and the IDX listed-company endpoint concurrently. AI issuer analysis can fetch financial ratios, key metrics, growth, and statements from IDXAPI when `IDXAPI_API_KEY` is configured. Yahoo Finance chart data is used as a reference-price fallback for IHSG, LQ45, IDX30, and selected issuers; it can be delayed and is not an official real-time BEI feed. TradingView scanner data is used for IDX-IC sector indices and market breadth; availability and delay follow TradingView coverage.
 
-Never put secrets in browser JavaScript or commit them to GitHub. BPS API integration is a separate step and requires a BPS developer key; World Bank indicators currently provide annual historical macro observations, not monthly real-time releases. BPS press releases are included when `BPS_API_KEY` is configured; detailed monthly/quarterly data-table integration remains separate and must respect BPS table metadata and release dates.
+Never put secrets in browser JavaScript or commit them to GitHub. World Bank indicators currently provide annual historical macro observations, not monthly real-time releases. BPS table search/viewer and press releases are available when `BPS_API_KEY` is configured; each table must be interpreted using its own period, unit, geography, and release date.
 
 ## Official source directories
 - Bank Indonesia SEKI: https://www.bi.go.id/id/statistik/ekonomi-keuangan/seki/default.aspx
