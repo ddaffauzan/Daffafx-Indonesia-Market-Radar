@@ -58,25 +58,23 @@ async function apiCoDirectory() {
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=21600");
-  const attempts = [apiCoDirectory, idxApiDirectory, idxOfficialDirectory];
-  const errors = [];
-  for (const attempt of attempts) {
-    try {
-      const result = await attempt();
-      return res.status(200).json({
-        status: "ok", source: result.source, count: result.data.length,
-        updatedAt: new Date().toISOString(), data: result.data,
-        coverage: { identity: true, sector: result.data.some(x => x.sector), quotes: false }
-      });
-    } catch (error) {
-      errors.push(String(error?.message || error));
-      console.error("[api/stocks] provider failed:", errors[errors.length - 1]);
-    }
+  // Run fallbacks concurrently so the slowest provider cannot exceed the function timeout.
+  const attempts = await Promise.allSettled([apiCoDirectory(), idxApiDirectory(), idxOfficialDirectory()]);
+  const success = attempts.find(x => x.status === "fulfilled");
+  if (success) {
+    const result = success.value;
+    return res.status(200).json({
+      status: "ok", source: result.source, count: result.data.length,
+      updatedAt: new Date().toISOString(), data: result.data,
+      coverage: { identity: true, sector: result.data.some(x => x.sector), quotes: false }
+    });
   }
+  const errors = attempts.map(x => x.status === "rejected" ? String(x.reason?.message || x.reason) : "");
+  errors.forEach(message => message && console.error("[api/stocks] provider failed:", message));
   res.setHeader("Cache-Control", "no-store");
   return res.status(502).json({
     status: "unavailable", source: "IDX issuer directory providers", data: [],
     message: "Direktori emiten belum dapat diambil dari penyedia yang tersedia.",
-    providers: errors
+    providers: errors.filter(Boolean)
   });
 }
