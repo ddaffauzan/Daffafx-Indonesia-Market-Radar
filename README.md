@@ -26,13 +26,14 @@ Economic indicators have different release schedules (intraday, daily, weekly, m
 ## Environment variables
 Configure these in Vercel → Project → Settings → Environment Variables (Production and Preview):
 - `GEMINI_API_KEY`: required to enable AI issuer discovery and AI issuer analysis. Keep it server-side.
-- `IDXAPI_API_KEY`: required for the AI to fetch issuer ratios, valuation metrics, growth, and quarterly financial statements from IDXAPI. The free tier lists 1,000 requests/month.
+- `IDXAPI_API_KEY`: optional; enables AI issuer analysis to fetch ratios, valuation metrics, growth, and quarterly financial statements from IDXAPI. The free tier lists 1,000 requests/month.
+- `BPS_API_KEY`: optional; adds official BPS press releases about inflation, poverty, economic growth, and employment to Live News. Get the key from the BPS WebAPI developer portal.
 - `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`. Use a model enabled for the Google AI Studio key.
 
 
 The directory tries the public IDXAPI company route and the IDX listed-company endpoint concurrently. AI issuer analysis can fetch financial ratios, key metrics, growth, and statements from IDXAPI when `IDXAPI_API_KEY` is configured. Yahoo Finance chart data is used as a reference-price fallback for IHSG, LQ45, IDX30, and selected issuers; it can be delayed and is not an official real-time BEI feed. TradingView scanner data is used for IDX-IC sector indices and market breadth; availability and delay follow TradingView coverage.
 
-Never put secrets in browser JavaScript or commit them to GitHub. BPS API integration is a separate step and requires a BPS developer key; World Bank indicators currently provide annual historical macro observations, not monthly real-time releases.
+Never put secrets in browser JavaScript or commit them to GitHub. BPS API integration is a separate step and requires a BPS developer key; World Bank indicators currently provide annual historical macro observations, not monthly real-time releases. BPS press releases are included when `BPS_API_KEY` is configured; detailed monthly/quarterly data-table integration remains separate and must respect BPS table metadata and release dates.
 
 ## Official source directories
 - Bank Indonesia SEKI: https://www.bi.go.id/id/statistik/ekonomi-keuangan/seki/default.aspx
