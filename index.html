@@ -127,7 +127,22 @@ async function loadMacro(){
 }
 loadMacro();
 setInterval(loadMacro, 6*60*60*1000);
-const sectors=['Energy','Basic Materials','Industrials','Consumer Non-Cyclicals','Consumer Cyclicals','Healthcare','Financials','Properties & Real Estate','Technology','Infrastructures','Transportation & Logistic'];document.getElementById('sectorGrid').innerHTML=sectors.map((s,i)=>'<div class="source"><b>'+String(i+1).padStart(2,'0')+' · '+s+'</b><p>Indeks sektoral, konstituen, bobot dan kinerja menunggu feed harga sektoral.</p><span class="pill">DATA BELUM TERHUBUNG</span></div>').join('');
+
+async function loadSectorRadar(){
+ try{
+  const r=await fetch('/api/market/sectors',{cache:'no-store'}),j=await r.json();
+  for(const item of (j.data||[])){
+   const el=document.getElementById('sector-'+item.code);if(!el)continue;
+   if(item.available){
+    const pct=item.changePct==null?'—':(item.changePct>=0?'+':'')+item.changePct.toFixed(2)+'%';
+    el.innerHTML='<strong>'+Number(item.price).toLocaleString('id-ID',{maximumFractionDigits:2})+'</strong><span class="pill" style="color:'+(item.changePct>=0?'#42c98a':'#ef7777')+'">'+pct+'</span><div class="tiny">Perubahan harian · '+new Date(j.updatedAt).toLocaleString('id-ID')+'</div>';
+   }else el.innerHTML='<strong>—</strong><span class="pill">Quote tidak tersedia</span>';
+  }
+ }catch(e){console.warn('Sector feed unavailable',e);document.querySelectorAll('[id^="sector-IDX"]').forEach(el=>el.innerHTML='<strong>—</strong><span class="pill">Feed belum tersedia</span>')}
+}
+loadSectorRadar();setInterval(loadSectorRadar,60000);
+
+const sectors=[['IDXENERGY','Energy'],['IDXBASIC','Basic Materials'],['IDXINDUST','Industrials'],['IDXNONCYC','Consumer Non-Cyclicals'],['IDXCYCLIC','Consumer Cyclicals'],['IDXHEALTH','Healthcare'],['IDXFINANCE','Financials'],['IDXPROPERT','Properties & Real Estate'],['IDXTECHNO','Technology'],['IDXINFRA','Infrastructures'],['IDXTRANS','Transportation & Logistics']];document.getElementById('sectorGrid').innerHTML=sectors.map(([code,name],i)=>'<div class="source"><b>'+String(i+1).padStart(2,'0')+' · '+name+'</b><div class="tiny">'+code+'</div><div class="sector-quote" id="sector-'+code+'"><strong>—</strong><span class="pill">Mengambil data…</span></div><p>Indeks sektoral IDX-IC · sumber TradingView.</p><a href="https://www.tradingview.com/symbols/IDX-'+code+'/" target="_blank" rel="noopener" style="color:#d6ad55">Buka chart sektor ↗</a></div>').join('');
 let allNews=[];let activeFilter='all';
 function safe(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderNews(target){const arr=allNews.filter(x=>{const t=(x.title+' '+x.source).toLowerCase();if(activeFilter==='all')return true;if(activeFilter==='ihsg')return /ihsg|indeks|saham|pasar modal/.test(t);if(activeFilter==='bank')return /bank|perbankan|kredit|bi rate/.test(t);if(activeFilter==='energy')return /energi|minyak|batu bara|nikel|emas|komoditas/.test(t);return /dividen|rights issue|buyback|akuisisi|merger|rups|private placement|tender offer/.test(t)});document.getElementById(target).innerHTML=arr.length?arr.map(x=>'<div class="item"><a href="'+safe(x.url)+'" target="_blank" rel="noopener">'+safe(x.title)+'</a><small>'+safe(x.source)+' · '+safe(x.published)+'</small></div>').join(''):'<div class="empty">Belum ada berita pada kategori ini. Feed RSS tidak menggantikan pengumuman resmi BEI.</div>'}
