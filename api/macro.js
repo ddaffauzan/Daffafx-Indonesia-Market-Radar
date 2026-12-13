@@ -2,6 +2,9 @@ const series = [
   {country:"IDN",group:"Indonesia",name:"Pertumbuhan PDB",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
   {country:"IDN",group:"Indonesia",name:"Inflasi tahunan",code:"FP.CPI.TOTL.ZG",unit:"%"},
   {country:"IDN",group:"Indonesia",name:"Pengangguran",code:"SL.UEM.TOTL.ZS",unit:"%"},
+  {country:"IDN",group:"Indonesia",name:"Kemiskinan (garis kemiskinan nasional)",code:"SI.POV.NAHC",unit:"%"},
+  {country:"IDN",group:"Indonesia",name:"Kemiskinan (US$ 3,00/hari PPP)",code:"SI.POV.UMIC",unit:"%"},
+  {country:"IDN",group:"Indonesia",name:"PDB per kapita",code:"NY.GDP.PCAP.CD",unit:"USD"},
   {country:"IDN",group:"Indonesia",name:"Cadangan devisa",code:"FI.RES.TOTL.CD",unit:"USD"},
   {country:"IDN",group:"Indonesia",name:"FDI bersih",code:"BX.KLT.DINV.WD.GD.ZS",unit:"% PDB"},
   {country:"IDN",group:"Indonesia",name:"Neraca perdagangan barang & jasa",code:"NE.RSB.GNFS.ZS",unit:"% PDB"},
@@ -18,7 +21,7 @@ const fmt = (v,u) => {
   if(v===null || !Number.isFinite(Number(v))) return "—";
   const n=Number(v);
   if(u==="USD") return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(n);
-  return new Intl.NumberFormat("id-ID",{maximumFractionDigits:2}).format(n)+(u==="%"?"%":u===" % PDB"?" % PDB":"");
+  return new Intl.NumberFormat("id-ID",{maximumFractionDigits:2}).format(n)+(u==="%"?"%":u==="% PDB"?"% PDB":"");
 };
 export default async function handler(req,res){
   const results=await Promise.all(series.map(async s=>{
