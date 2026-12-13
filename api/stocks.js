@@ -4,9 +4,15 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=21600");
   try {
-    const upstream = await fetch("https://idxapi.io/companies", {
-      headers: { "accept": "application/json", "user-agent": "DaffaFxIndonesiaMarketRadar/1.0" }
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    let upstream;
+    try {
+      upstream = await fetch("https://idxapi.io/companies", {
+        signal: controller.signal,
+        headers: { "accept": "application/json", "user-agent": "DaffaFxIndonesiaMarketRadar/1.1" }
+      });
+    } finally { clearTimeout(timer); }
     if (!upstream.ok) throw new Error("Directory provider HTTP " + upstream.status);
     const body = await upstream.json();
     const raw = Array.isArray(body) ? body : (body.companies || body.data || body.items || []);
