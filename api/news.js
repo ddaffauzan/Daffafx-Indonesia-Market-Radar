@@ -5,7 +5,7 @@ const feeds=[
   {category:"economy",q:"BPS Indonesia PDB inflasi neraca perdagangan pengangguran APBN"},
   {category:"global",q:"Federal Reserve FOMC CPI NFP DXY US Treasury gold oil Indonesia"}
 ];
-const decode=s=>String(s||"").replace(/<!\\[CDATA\\[|\\]\\]>/g,"").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">");
+const decode=s=>String(s||"").replace(/<!\[CDATA\[|\]\]>/g,"").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">");
 const tag=(x,n)=>{const m=x.match(new RegExp("<"+n+"[^>]*>([\\s\\S]*?)</"+n+">"));return m?decode(m[1].trim()):""};
 export default async function handler(req,res){
  try{
@@ -14,7 +14,7 @@ export default async function handler(req,res){
    const r=await fetch(url,{headers:{"user-agent":"DaffaFxMarketRadar/2.0"}});
    if(!r.ok)throw new Error("RSS upstream "+r.status);
    const xml=await r.text();
-   return (xml.match(/<item>[\\s\\S]*?<\\/item>/g)||[]).map(x=>({title:tag(x,"title"),url:tag(x,"link"),published:tag(x,"pubDate"),source:tag(x,"source")||"Google News RSS",category:f.category}));
+   return (xml.match(/<item>[\s\S]*?<\/item>/g)||[]).map(x=>({title:tag(x,"title"),url:tag(x,"link"),published:tag(x,"pubDate"),source:tag(x,"source")||"Google News RSS",category:f.category}));
   }));
   const seen=new Set();
   const items=results.flat().filter(x=>x.title&&x.url&&!seen.has(x.url)&&seen.add(x.url)).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published)).slice(0,60);
