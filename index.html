@@ -21,7 +21,7 @@
 <section class="view" id="stocks">
 <div class="card" style="margin-bottom:12px;border-color:#6b5125">
  <div class="head"><div><b>DAFFAFX AI · EMITEN INTELLIGENCE</b><div class="tiny">Cari emiten dengan bahasa biasa dan minta analisis berbasis data yang berhasil diambil.</div></div><span class="pill">GEMINI AI</span></div>
- <div class="toolbar"><input id="aiSymbol" class="field" style="width:130px" placeholder="Kode, mis. BBCA"><input id="aiQuestion" class="field" style="flex:1;min-width:220px" placeholder="Contoh: analisis fundamental, risiko, dan faktor yang perlu dipantau…"><button class="action" id="aiAnalyze">Analisis AI</button></div>
+ <div class="toolbar"><input id="aiSymbol" class="field" style="width:130px" placeholder="Kode/nama emiten, mis. BBCA"><input id="aiQuestion" class="field" style="flex:1;min-width:220px" placeholder="Contoh: analisis fundamental, risiko, dan faktor yang perlu dipantau…"><button class="action" id="aiDiscover">Cari emiten dengan AI</button><button class="action" id="aiAnalyze">Analisis AI</button></div>
  <div id="aiResult" class="notice" style="margin:0;display:none;white-space:pre-wrap"></div>
  <div class="tiny" style="margin-top:8px">AI hanya menjelaskan data yang tersedia. Harga Yahoo Finance bisa tertunda; untuk AI aktif, GEMINI_API_KEY wajib disetel di Vercel.</div>
 </div>
@@ -72,6 +72,21 @@ nav.forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.go)));
 function mountTradingView(){const host=document.getElementById('tvChart');if(!host||host.dataset.loaded)return;host.dataset.loaded='1';host.innerHTML='<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div><div class="tradingview-widget-copyright" style="font-size:10px;padding:5px;color:#888">Chart by <a href="https://www.tradingview.com/symbols/IDX-COMPOSITE/" target="_blank" rel="noopener" style="color:#d6ad55">TradingView</a></div></div>';const s=document.createElement('script');s.type='text/javascript';s.async=true;s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.text=JSON.stringify({autosize:true,symbol:'IDX:COMPOSITE',interval:'D',timezone:'Asia/Jakarta',theme:'dark',style:'1',locale:'id',allow_symbol_change:false,calendar:false,support_host:'https://www.tradingview.com'});host.querySelector('.tradingview-widget-container').appendChild(s)}
 mountTradingView();
+
+async function loadIndexQuote(){
+ const cards=[...document.querySelectorAll('#overview .metric')];
+ try{
+  const r=await fetch('/api/market/quote?symbol=%5EJKSE',{cache:'no-store'}),j=await r.json();
+  const x=(j.data||[]).find(v=>v.status==='ok');
+  const ihsg=cards.find(c=>c.querySelector('label')?.textContent.trim()==='IHSG');
+  if(ihsg&&x){
+   ihsg.querySelector('strong').textContent=x.price==null?'—':Number(x.price).toLocaleString('id-ID');
+   ihsg.querySelector('.tiny').textContent=(x.changePct==null?'Perubahan belum tersedia':(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%')+' · Yahoo Finance · '+(x.marketTime?new Date(x.marketTime).toLocaleString('id-ID'):'waktu tidak tersedia');
+  }
+ }catch(e){console.warn('Index quote unavailable',e)}
+}
+loadIndexQuote();setInterval(loadIndexQuote,60000);
+
 async function loadMacro(){
  const targets={Indonesia:'idMacroGrid',Global:'globalMacroGrid',Overview:'overviewMacroGrid'};
  Object.values(targets).forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">Mengambil data dari World Bank…</div>'});
@@ -154,5 +169,18 @@ async function runAiAnalysis(symbol,company=''){
  finally{button.disabled=false;button.textContent='Analisis AI'}
 }
 document.getElementById('aiAnalyze').addEventListener('click',()=>runAiAnalysis(document.getElementById('aiSymbol').value.trim(),''));
+async function runAiDiscovery(){
+ const box=document.getElementById('aiResult');box.style.display='block';box.textContent='AI sedang mencari emiten yang sesuai kriteria…';
+ const button=document.getElementById('aiDiscover');button.disabled=true;button.textContent='Mencari…';
+ try{
+  if(!stockUniverse.length)throw Error('Direktori emiten belum tersedia. Muat ulang direktori terlebih dahulu.');
+  const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'discover',question:document.getElementById('aiQuestion').value,companies:stockUniverse})});
+  const j=await r.json();if(!r.ok)throw Error(j.message||'Pencarian AI gagal');
+  box.textContent=j.answer+'\n\nKandidat yang diperiksa: '+j.candidates+' · '+new Date(j.updatedAt).toLocaleString('id-ID')+'\nCatatan: '+j.note;
+ }catch(e){box.textContent='Pencarian AI belum berhasil: '+e.message}
+ finally{button.disabled=false;button.textContent='Cari emiten dengan AI'}
+}
+document.getElementById('aiDiscover').addEventListener('click',runAiDiscovery);
+
 
 </script></body></html>
