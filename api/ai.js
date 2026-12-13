@@ -3,7 +3,7 @@ async function getFundamentals(symbol){
  if(!key)return {status:"not_configured",message:"IDXAPI_API_KEY belum diatur; data fundamental tidak diambil."};
  const endpoints=["ratios","key-metrics","financial-growth","income-statement","balance-sheet-statement","cash-flow-statement"];
  const results=await Promise.all(endpoints.map(async endpoint=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2000);
   try{
    const url="https://api.idxapi.io/v1/"+endpoint+"?symbol="+encodeURIComponent(symbol)+"&period=quarter&limit=4";
    const response=await fetch(url,{signal:controller.signal,headers:{accept:"application/json",authorization:"Bearer "+key}});
@@ -17,7 +17,7 @@ async function getFundamentals(symbol){
 }
 async function getQuote(symbol) {
  const ticker=symbol.endsWith(".JK")?symbol:symbol+".JK";
- const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),2000);
  try {
   const r=await fetch("https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(ticker)+"?range=1mo&interval=1d",{signal:c.signal,headers:{"user-agent":"Mozilla/5.0 DaffaFxMarketRadar/2.0"}});
   if(!r.ok)throw Error("Yahoo Finance HTTP "+r.status);
@@ -40,7 +40,7 @@ export default async function handler(req,res){
   const model=process.env.GEMINI_MODEL||"gemini-3.5-flash-lite";
   const discoveryPrompt="Anda asisten pencarian emiten BEI. Pilih emiten yang paling relevan HANYA dari daftar kode/nama/sektor berikut. Jangan mengarang rasio, harga, kinerja, atau fundamental. Jika kriteria tidak dapat dinilai dari metadata, katakan keterbatasannya. Beri shortlist maksimal 10 emiten dengan kode, nama, alasan kecocokan berdasarkan nama/sektor saja, dan data lanjutan yang perlu diverifikasi. Pertanyaan: "+query+"\nDaftar kandidat: "+JSON.stringify(companies);
   try{
-   const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);let r,j;
+   const c=new AbortController(),t=setTimeout(()=>c.abort(),6500);let r,j;
    try{r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{method:"POST",signal:c.signal,headers:{"content-type":"application/json"},body:JSON.stringify({contents:[{role:"user",parts:[{text:discoveryPrompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1000}})});j=await r.json()}finally{clearTimeout(t)}
    if(!r.ok){console.error("[api/ai] Gemini discovery",r.status,j?.error?.message);return res.status(502).json({message:"AI pencarian emiten gagal merespons. Periksa konfigurasi Gemini."})}
    const answer=j?.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("\n").trim();
