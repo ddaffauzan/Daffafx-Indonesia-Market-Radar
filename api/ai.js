@@ -1,3 +1,20 @@
+async function getFundamentals(symbol){
+ const key=process.env.IDXAPI_API_KEY;
+ if(!key)return {status:"not_configured",message:"IDXAPI_API_KEY belum diatur; data fundamental tidak diambil."};
+ const endpoints=["ratios","key-metrics","financial-growth","income-statement","balance-sheet-statement","cash-flow-statement"];
+ const results=await Promise.all(endpoints.map(async endpoint=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+  try{
+   const url="https://api.idxapi.io/v1/"+endpoint+"?symbol="+encodeURIComponent(symbol)+"&period=quarter&limit=4";
+   const response=await fetch(url,{signal:controller.signal,headers:{accept:"application/json",authorization:"Bearer "+key}});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   const data=await response.json();
+   return {endpoint,status:"available",data};
+  }catch(error){return {endpoint,status:"unavailable",message:String(error.message||error)}}
+  finally{clearTimeout(timer)}
+ }));
+ return {status:results.some(x=>x.status==="available")?"partial_or_ok":"unavailable",source:"IDXAPI financial filings and analytics",results};
+}
 async function getQuote(symbol) {
  const ticker=symbol.endsWith(".JK")?symbol:symbol+".JK";
  const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
@@ -35,13 +52,14 @@ export default async function handler(req,res){
  const company=String(b.company||"").slice(0,200),question=String(b.question||"Jelaskan prospek dan risiko emiten ini.").slice(0,1500);
  if(!/^[A-Z0-9]{2,8}(\.JK)?$/.test(symbol))return res.status(400).json({message:"Kode emiten tidak valid."});
  let quote=null,quoteError=null;try{quote=await getQuote(symbol)}catch(e){quoteError=String(e.message||e)}
+ const fundamentals=await getFundamentals(symbol);
  const model=process.env.GEMINI_MODEL||"gemini-3.5-flash-lite";
  const prompt=[
  "Anda analis riset pasar modal Indonesia untuk DaffaFx Indonesia Market Radar. Jawab Bahasa Indonesia, jelas, netral, berbasis data.",
  "Jangan mengarang harga, rasio, laporan keuangan, aksi korporasi, berita atau katalis. Pisahkan FAKTA DATA, INTERPRETASI, RISIKO, dan DATA BELUM TERSEDIA.",
  "Jika data harga tidak tersedia, jangan membuat tren teknikal atau target harga. Jangan menjanjikan profit. Ini analisis edukasi, bukan rekomendasi personal.",
  "Kode: "+symbol,"Nama dari direktori: "+(company||"tidak diketahui"),
- "Harga referensi yang berhasil diambil: "+JSON.stringify(quote),"Kesalahan harga: "+(quoteError||"tidak ada"),
+ "Harga referensi yang berhasil diambil: "+JSON.stringify(quote),"Kesalahan harga: "+(quoteError||"tidak ada"),"Data fundamental resmi yang berhasil diambil: "+JSON.stringify(fundamentals),
  "Pertanyaan: "+question,
  "Susun ringkasan emiten, kondisi data dan waktu, interpretasi yang benar-benar didukung, faktor fundamental yang masih perlu diperiksa (laporan keuangan, valuasi, utang, arus kas, sektor, aksi korporasi), risiko, dan kesimpulan."
  ].join("\n");
@@ -50,5 +68,5 @@ export default async function handler(req,res){
   try{r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{method:"POST",signal:c.signal,headers:{"content-type":"application/json"},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1200}})});j=await r.json()}finally{clearTimeout(t)}
   if(!r.ok){console.error("[api/ai] Gemini",r.status,j?.error?.message);return res.status(502).json({status:"ai_provider_error",message:"Gemini gagal merespons. Periksa GEMINI_API_KEY dan GEMINI_MODEL di Vercel."})}
   const answer=j?.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("\n").trim();if(!answer)throw Error("Respons AI kosong");
-  return res.status(200).json({status:"ok",symbol,company,quote,quoteError,model,sourceNote:quote?"Harga referensi Yahoo Finance; dapat tertunda dan bukan feed resmi BEI.":"Harga belum tersedia; AI tidak membuat angka.",answer,updatedAt:new Date().toISOString()});
+  return res.status(200).json({status:"ok",symbol,company,quote,quoteError,fundamentals,model,sourceNote:(quote?"Harga referensi Yahoo Finance; dapat tertunda dan bukan feed resmi BEI.":"Harga belum tersedia; AI tidak membuat angka.")+(fundamentals.status==="not_configured"?" IDXAPI fundamental belum dikonfigurasi.":" Data fundamental dari IDXAPI sesuai ketersediaan laporan."),answer,updatedAt:new Date().toISOString()});
  }catch(e){console.error("[api/ai]",e);return res.status(502).json({status:"ai_error",message:"Analisis AI gagal diproses. Coba kembali."})}
