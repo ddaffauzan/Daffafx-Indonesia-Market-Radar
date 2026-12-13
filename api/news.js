@@ -19,6 +19,27 @@ function tag(xml, name) {
   return match ? decode(match[1].trim()) : "";
 }
 
+async function readBpsPressReleases(keyword) {
+  const key = process.env.BPS_API_KEY;
+  if (!key) return [];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
+  try {
+    const url = "https://webapi.bps.go.id/v1/api/list/model/pressrelease/domain/0000/key/" +
+      encodeURIComponent(key) + "?keyword=" + encodeURIComponent(keyword) + "&page=1&lang=ind";
+    const response = await fetch(url, { signal: controller.signal, headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("BPS API HTTP " + response.status);
+    const body = await response.json();
+    const rows = Array.isArray(body.data?.[1]) ? body.data[1] : (Array.isArray(body.data) ? body.data : []);
+    return rows.map(row => ({
+      title: String(row.title || "").trim(),
+      url: String(row.pdf || row.url || "").trim(),
+      published: row.rl_date || row.updt_date || "",
+      source: "Badan Pusat Statistik (BPS)",
+      category: "economy"
+    })).filter(item => item.title && item.url);
+  } finally { clearTimeout(timer); }
+}
 async function readFeed(feed) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
@@ -45,7 +66,8 @@ async function readFeed(feed) {
 
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  const settled = await Promise.allSettled(feeds.map(readFeed));
+  const jobs = [...feeds.map(readFeed), ...["inflasi","kemiskinan","pertumbuhan ekonomi","ketenagakerjaan"].map(readBpsPressReleases)];
+  const settled = await Promise.allSettled(jobs);
   const good = settled.filter(result => result.status === "fulfilled").flatMap(result => result.value);
   const seen = new Set();
   const items = good
@@ -56,7 +78,7 @@ export default async function handler(req, res) {
 
   if (failed) {
     settled.forEach((result, index) => {
-      if (result.status === "rejected") console.error("[api/news] feed failed:", feeds[index].category, result.reason);
+      if (result.status === "rejected") console.error("[api/news] feed failed:", index < feeds.length ? feeds[index].category : "BPS press releases", result.reason);
     });
   }
 
