@@ -242,6 +242,7 @@ document.getElementById('bpsSearch').addEventListener('keydown',e=>{if(e.key==='
 
 document.getElementById('aiAnalyze').addEventListener('click',()=>{
  const raw=document.getElementById('aiSymbol').value.trim();
+ if(!raw){const box=document.getElementById('aiResult');box.style.display='block';box.textContent='Masukkan kode atau nama emiten terlebih dahulu.';return}
  const found=stockUniverse.find(x=>x.ticker.toLowerCase()===raw.toLowerCase()||x.name.toLowerCase().includes(raw.toLowerCase()));
  runAiAnalysis(found?found.ticker:raw,found?found.name:'');
 });
