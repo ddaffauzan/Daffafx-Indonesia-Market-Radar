@@ -45,7 +45,8 @@
 <div class="source"><b>APBN & Fiskal</b><p>Pendapatan, belanja, defisit, pembiayaan, utang dan penerbitan SBN.</p><a href="https://www.kemenkeu.go.id/" target="_blank" rel="noopener">Kementerian Keuangan ↗</a></div>
 <div class="source"><b>Pasar Modal & Investor</b><p>Investor, transaksi, emiten, obligasi, reksa dana dan statistik pasar modal.</p><a href="https://www.ojk.go.id/" target="_blank" rel="noopener">OJK ↗</a> · <a href="https://www.idx.co.id/" target="_blank" rel="noopener">BEI ↗</a></div>
 <div class="source"><b>Demografi & Sosial</b><p>Kemiskinan, konsumsi rumah tangga, populasi dan indikator sosial ekonomi.</p><a href="https://www.bps.go.id/" target="_blank" rel="noopener">BPS ↗</a></div>
-</div><div class="notice" style="margin-top:14px">Katalog indikator nasional disiapkan seluas mungkin. Nilai historis, tanggal rilis, satuan, revisi, dan sumber harus diambil dari dataset resmi; belum semua seri terhubung ke dashboard ini.</div></div></section>
+</div><div class="notice" style="margin-top:14px">Katalog indikator nasional disiapkan seluas mungkin. Nilai historis, tanggal rilis, satuan, revisi, dan sumber harus diambil dari dataset resmi; belum semua seri terhubung ke dashboard ini.</div>
+<div class="card" style="margin-top:14px"><div class="head"><b>Official BPS Data Finder</b><span>STATISTIK RESMI INDONESIA</span></div><div class="toolbar"><input id="bpsSearch" class="field" style="flex:1;min-width:220px" placeholder="Cari inflasi, kemiskinan, PDB, pengangguran…"><button class="action" id="bpsSearchBtn">Cari tabel BPS</button></div><div class="tiny">Memerlukan BPS_API_KEY di Vercel. Pencarian mengambil judul dan tanggal pembaruan tabel resmi BPS.</div><div id="bpsResults" class="feed" style="margin-top:10px"></div><div id="bpsTableView" style="margin-top:12px"></div></div></div></section>
 
 <section class="view" id="global"><div class="card"><div class="head"><b>Global Macro Monitor</b><span>WORLD BANK OPEN DATA · UPDATE BERKALA</span></div><div id="globalMacroGrid" class="grid"><div class="empty">Mengambil indikator global…</div></div><div class="tiny" style="margin:10px 0 16px">Seri tahunan resmi World Bank untuk beberapa ekonomi utama. Untuk suku bunga, CPI bulanan, yield, DXY, komoditas, dan data intraday diperlukan konektor tambahan.</div><div class="sourcegrid">
 <div class="source"><b>Federal Reserve & FOMC</b><p>Fed Funds, keputusan FOMC, dot plot, neraca Fed dan pidato pejabat.</p><a href="https://www.federalreserve.gov/monetarypolicy.htm" target="_blank" rel="noopener">Federal Reserve ↗</a></div>
@@ -217,6 +218,28 @@ async function runAiAnalysis(symbol,company=''){
  }catch(e){box.textContent='AI belum dapat menganalisis: '+e.message+'\nPastikan GEMINI_API_KEY dan GEMINI_MODEL sudah diatur di Vercel, lalu deployment terbaru sudah aktif.'}
  finally{button.disabled=false;button.textContent='Analisis AI'}
 }
+
+async function searchBpsTables(){
+ const q=document.getElementById('bpsSearch').value.trim(),box=document.getElementById('bpsResults');
+ if(!q){box.textContent='Masukkan kata kunci seperti inflasi atau kemiskinan.';return}
+ box.textContent='Mencari tabel resmi BPS…';
+ try{
+  const r=await fetch('/api/bps?q='+encodeURIComponent(q),{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.message||'Pencarian BPS gagal');
+  box.innerHTML=(j.tables||[]).length?j.tables.map(x=>'<div class="source" style="margin-bottom:8px"><b>'+safe(x.title)+'</b><div class="tiny">'+safe(x.subject||'BPS')+' · diperbarui '+safe(x.updatedAt||'tanggal tidak tersedia')+' · tahun '+safe((x.availableYears||[]).join(', ')||'lihat tabel')+'</div><button class="action" data-bps-id="'+safe(x.id)+'">Lihat tabel</button></div>').join():'<div class="empty">Tidak ada tabel yang cocok. Coba kata kunci lain.</div>';
+  document.querySelectorAll('[data-bps-id]').forEach(b=>b.addEventListener('click',()=>loadBpsTable(b.dataset.bpsId)));
+ }catch(e){box.textContent='Data BPS belum tersedia: '+e.message}
+}
+async function loadBpsTable(id){
+ const box=document.getElementById('bpsTableView');box.textContent='Mengambil isi tabel BPS…';
+ try{
+  const r=await fetch('/api/bps?id='+encodeURIComponent(id),{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.message||'Tabel gagal dimuat');
+  const rows=j.rows||[];
+  box.innerHTML='<div class="source"><b>'+safe(j.title)+'</b><div class="tiny">Sumber: BPS WebAPI · pembaruan '+safe(j.updatedAt||'tidak tersedia')+'</div>'+(rows.length?'<div class="tablewrap"><table class="table"><tbody>'+rows.slice(0,30).map(row=>'<tr>'+row.map(cell=>'<td>'+safe(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="tiny">BPS tidak mengembalikan tabel HTML untuk entri ini. Periksa halaman tabel resmi melalui portal BPS.</p>')+'<div class="tiny">'+safe(j.note||'')+'</div></div>';
+ }catch(e){box.textContent='Isi tabel BPS belum tersedia: '+e.message}
+}
+document.getElementById('bpsSearchBtn').addEventListener('click',searchBpsTables);
+document.getElementById('bpsSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchBpsTables()});
+
 document.getElementById('aiAnalyze').addEventListener('click',()=>{
  const raw=document.getElementById('aiSymbol').value.trim();
  const found=stockUniverse.find(x=>x.ticker.toLowerCase()===raw.toLowerCase()||x.name.toLowerCase().includes(raw.toLowerCase()));
