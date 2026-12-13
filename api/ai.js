@@ -52,4 +52,3 @@ export default async function handler(req,res){
   const answer=j?.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("\n").trim();if(!answer)throw Error("Respons AI kosong");
   return res.status(200).json({status:"ok",symbol,company,quote,quoteError,model,sourceNote:quote?"Harga referensi Yahoo Finance; dapat tertunda dan bukan feed resmi BEI.":"Harga belum tersedia; AI tidak membuat angka.",answer,updatedAt:new Date().toISOString()});
  }catch(e){console.error("[api/ai]",e);return res.status(502).json({status:"ai_error",message:"Analisis AI gagal diproses. Coba kembali."})}
-}
