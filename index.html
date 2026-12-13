@@ -68,20 +68,23 @@ mountTradingView();
 async function loadMacro(){
  const targets={Indonesia:'idMacroGrid',Global:'globalMacroGrid',Overview:'overviewMacroGrid'};
  Object.values(targets).forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">Mengambil data dari World Bank…</div>'});
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
  try{
-  const response=await fetch('/api/macro',{cache:'no-store'});
+  const response=await fetch('/api/macro',{cache:'no-store',signal:controller.signal});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const payload=await response.json();
+  if(!Array.isArray(payload.data))throw new Error('Format data tidak valid');
   for(const [group,id] of Object.entries(targets)){
-   const el=document.getElementById(id);
-   const rows=(payload.data||[]).filter(x=>group==='Overview'?x.group==='Indonesia':x.group===group);
-   el.innerHTML=rows.map(x=>'<div class="card metric"><label>'+safe(x.name)+'</label><strong style="font-size:21px">'+safe(x.display||'—')+'</strong><span class="tiny">Tahun '+safe(x.period||'—')+' · '+safe(x.status==='available'?'Tersedia':'Belum tersedia')+'</span><span class="tiny" style="margin-top:5px"><a href="'+safe(x.sourceUrl)+'" target="_blank" rel="noopener" style="color:#d6ad55">World Bank ↗</a></span></div>').join('')||'<div class="empty">Belum ada observasi untuk seri ini.</div>';
+   const el=document.getElementById(id);if(!el)continue;
+   const rows=payload.data.filter(x=>group==='Overview'?x.group==='Indonesia':x.group===group);
+   el.innerHTML=rows.map(x=>'<div class="card metric"><label>'+safe(x.name)+'</label><strong style="font-size:21px">'+safe(x.display||'—')+'</strong><span class="tiny">Tahun '+safe(x.period||'—')+' · '+safe(x.status==='available'?'Tersedia':x.status==='timeout'?'Waktu habis':'Belum tersedia')+'</span><span class="tiny" style="margin-top:5px"><a href="'+safe(x.sourceUrl)+'" target="_blank" rel="noopener" style="color:#d6ad55">World Bank ↗</a></span></div>').join('')||'<div class="empty">Belum ada observasi untuk seri ini.</div>';
   }
   const stamp=new Date(payload.updatedAt).toLocaleString('id-ID');
-  document.getElementById('updated').textContent='Data makro diperiksa '+stamp;
+  const updated=document.getElementById('updated');if(updated)updated.textContent='Data makro diperiksa '+stamp+' · '+(payload.available||0)+'/'+(payload.total||0)+' seri tersedia';
  }catch(err){
-  for(const id of Object.values(targets)){const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">Koneksi data makro gagal. Coba muat ulang halaman beberapa saat lagi.</div>'}
- }
+  const message=err.name==='AbortError'?'Permintaan data melewati batas waktu.':'Koneksi data makro gagal ('+safe(err.message)+').';
+  for(const id of Object.values(targets)){const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">'+message+' Coba tekan muat ulang halaman.</div>'}
+ }finally{clearTimeout(timer)}
 }
 loadMacro();\nsetInterval(loadMacro, 6*60*60*1000);
 const sectors=['Energy','Basic Materials','Industrials','Consumer Non-Cyclicals','Consumer Cyclicals','Healthcare','Financials','Properties & Real Estate','Technology','Infrastructures','Transportation & Logistic'];document.getElementById('sectorGrid').innerHTML=sectors.map((s,i)=>'<div class="source"><b>'+String(i+1).padStart(2,'0')+' · '+s+'</b><p>Indeks sektoral, konstituen, bobot dan kinerja menunggu feed harga sektoral.</p><span class="pill">DATA BELUM TERHUBUNG</span></div>').join('');
