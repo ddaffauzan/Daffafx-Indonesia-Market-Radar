@@ -267,7 +267,7 @@ async function loadWatchQuotes(){
   for(const ticker of list){
    const quote=map.get(ticker),price=document.querySelector('[data-watch-price="'+ticker+'"]'),change=document.querySelector('[data-watch-change="'+ticker+'"]');
    if(price)price.textContent=quote?.status==='ok'&&quote.price!=null?'Rp '+Number(quote.price).toLocaleString('id-ID'):'Tidak tersedia';
-   if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
+   if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.change>=0?'+':'')+(quote.change==null?'':Number(quote.change).toLocaleString('id-ID')+' · ')+(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
    const sector=document.querySelector('[data-watch-sector="'+ticker+'"]');const issuer=stockUniverse.find(x=>x.ticker===ticker);if(sector)sector.textContent=issuer?.sector?(issuer.sector+(issuer.subsector?' · '+issuer.subsector:'')):'Belum tersedia dari profil';
   }
  }catch(e){console.warn('Watchlist quotes unavailable',e)}
