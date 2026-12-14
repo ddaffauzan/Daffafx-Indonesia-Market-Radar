@@ -74,7 +74,7 @@ export default async function handler(req, res) {
   const lookup = new Map(observations.map(item => [item.key, item.result]));
   const data = series.map(item => {
     const observation = lookup.get(item.country + "|" + item.code);
-    const available = Boolean(observation);
+    const available = Boolean(observation && observation.value !== null && observation.value !== undefined);
     const error = observation?.error || "";
     return {
       ...item,
