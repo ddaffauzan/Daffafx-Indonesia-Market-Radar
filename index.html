@@ -197,7 +197,7 @@ function renderWatch(){
 }
 function addWatchSymbol(symbol){
  const v=String(symbol||'').trim().toUpperCase();if(!/^[A-Z0-9]{2,8}$/.test(v))return false;
- const a=getWatch();if(!a.includes(v))a.push(v);localStorage.setItem(storeKey,JSON.stringify(a));renderWatch();return true;
+ const a=getWatch();if(!a.includes(v))a.push(v);localStorage.setItem(storeKey,JSON.stringify(a));renderWatch();loadWatchQuotes();return true;
 }
 function renderWatchSearch(){
  const input=document.getElementById('watchInput'),box=document.getElementById('watchSearchResults'),q=input.value.trim().toLowerCase();
@@ -216,12 +216,13 @@ document.getElementById('addWatch').addEventListener('click',()=>{
 });
 document.getElementById('watchInput').addEventListener('input',renderWatchSearch);
 document.getElementById('watchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('[data-watch-pick]');if(first)first.click();else document.getElementById('addWatch').click()}});
-let stockUniverse=[],stockVisible=12,profileCache={};
+let stockUniverse=[],stockVisible=12,profileCache={},profilePending=new Set();
 try{profileCache=JSON.parse(localStorage.getItem('daffafx-idx-profile-cache-v1')||'{}')||{}}catch(e){profileCache={}}
 function profileFresh(ticker){const x=profileCache[ticker];return !!(x&&x.sector&&x.savedAt&&Date.now()-x.savedAt<21600000)}
 async function loadStockProfiles(symbols){
- const missing=[...new Set(symbols)].filter(x=>x&&!profileFresh(x)).slice(0,12);
+ const missing=[...new Set(symbols)].filter(x=>x&&!profileFresh(x)&&!profilePending.has(x)).slice(0,12);
  if(!missing.length)return;
+ missing.forEach(x=>profilePending.add(x));
  try{
   const r=await fetch('/api/stocks/profile?symbols='+missing.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
   for(const p of (j.data||[]))if(p.status==='ok'){
@@ -231,7 +232,7 @@ async function loadStockProfiles(symbols){
   }
   try{localStorage.setItem('daffafx-idx-profile-cache-v1',JSON.stringify(profileCache))}catch(e){}
   renderStocks();renderWatch();
- }catch(e){console.warn('IDX issuer profiles unavailable',e)}
+ }catch(e){console.warn('IDX issuer profiles unavailable',e)}finally{missing.forEach(x=>profilePending.delete(x))}
 }
 function renderStocks(){
  const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase(),sort=document.getElementById('stockSort').value;
