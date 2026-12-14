@@ -100,14 +100,14 @@ async function loadIndexQuote(){
 }
 loadIndexQuote();setInterval(loadIndexQuote,60000);
 
-let quoteSnapshotPromise=null,quoteSnapshot=null;
+let quoteSnapshotPromise=null,quoteSnapshot=null,quoteSnapshotAt=0;
 async function getQuoteSnapshot(){
- if(quoteSnapshot)return quoteSnapshot;
+ if(quoteSnapshot&&Date.now()-quoteSnapshotAt<55000)return quoteSnapshot;
  if(!quoteSnapshotPromise){
   quoteSnapshotPromise=fetch('/api/market/quote',{cache:'no-store'}).then(async r=>{
    const j=await r.json();if(!r.ok)throw Error(j.message||'Quote snapshot gagal');
-   quoteSnapshot=j;return j;
-  }).catch(e=>{quoteSnapshotPromise=null;throw e});
+   quoteSnapshot=j;quoteSnapshotAt=Date.now();return j;
+  }).catch(e=>{quoteSnapshotPromise=null;throw e}).finally(()=>{quoteSnapshotPromise=null});
  }
  return quoteSnapshotPromise;
 }
@@ -191,8 +191,9 @@ function getWatch(){try{const v=JSON.parse(localStorage.getItem(storeKey)||'[]')
 function watchCompany(symbol){return (stockUniverse||[]).find(x=>x.ticker===symbol)}
 function renderWatch(){
  const list=getWatch(),box=document.getElementById('watchRows');
- box.innerHTML=list.length?list.map(x=>{const c=watchCompany(x);return '<div class="watch-row"><div><b>'+safe(x)+'</b><div class="tiny">'+safe(c?.name||'Nama emiten belum tersedia')+(c?.sector?' · '+safe(c.sector):'')+'</div></div><span class="tiny" data-watch-price="'+safe(x)+'">Harga menunggu feed</span><button class="btn" data-remove="'+safe(x)+'">Hapus</button></div>'}).join():'<div class="empty">Watchlist kamu masih kosong. Cari emiten berdasarkan kode atau nama di atas.</div>';
+ box.innerHTML=list.length?'<div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>NAMA EMITEN</th><th>SEKTOR</th><th>HARGA</th><th>PERUBAHAN</th><th>AKSI</th></tr></thead><tbody>'+list.map(x=>{const c=watchCompany(x);return '<tr><td><b>'+safe(x)+'</b></td><td>'+safe(c?.name||'Nama emiten belum tersedia')+'</td><td data-watch-sector="'+safe(x)+'">'+safe(c?.sector||'Memuat sektor…')+'</td><td data-watch-price="'+safe(x)+'">Memuat harga…</td><td data-watch-change="'+safe(x)+'">—</td><td><button class="action" data-watch-ai="'+safe(x)+'" data-company="'+safe(c?.name||'')+'">AI</button> <button class="btn" data-remove="'+safe(x)+'">Hapus</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">Watchlist kamu masih kosong. Cari emiten berdasarkan kode atau nama di atas.</div>';
  document.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{localStorage.setItem(storeKey,JSON.stringify(getWatch().filter(x=>x!==b.dataset.remove)));renderWatch()}));
+ document.querySelectorAll('[data-watch-ai]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('aiSymbol').value=b.dataset.watchAi;document.getElementById('aiQuestion').value='Analisis kondisi saham, profil bisnis, fundamental, peluang, risiko, dan data yang perlu dipantau.';runAiAnalysis(b.dataset.watchAi,b.dataset.company)}));
 }
 function addWatchSymbol(symbol){
  const v=String(symbol||'').trim().toUpperCase();if(!/^[A-Z0-9]{2,8}$/.test(v))return false;
@@ -215,47 +216,58 @@ document.getElementById('addWatch').addEventListener('click',()=>{
 });
 document.getElementById('watchInput').addEventListener('input',renderWatchSearch);
 document.getElementById('watchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('[data-watch-pick]');if(first)first.click();else document.getElementById('addWatch').click()}});
-let stockUniverse=[],stockVisible=60;
-renderWatch();
+let stockUniverse=[],stockVisible=12,profileCache={};
+try{profileCache=JSON.parse(localStorage.getItem('daffafx-idx-profile-cache-v1')||'{}')||{}}catch(e){profileCache={}}
+function profileFresh(ticker){const x=profileCache[ticker];return !!(x&&x.sector&&x.savedAt&&Date.now()-x.savedAt<21600000)}
+async function loadStockProfiles(symbols){
+ const missing=[...new Set(symbols)].filter(x=>x&&!profileFresh(x)).slice(0,12);
+ if(!missing.length)return;
+ try{
+  const r=await fetch('/api/stocks/profile?symbols='+missing.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
+  for(const p of (j.data||[]))if(p.status==='ok'){
+   profileCache[p.ticker]={...p,savedAt:Date.now()};
+   const item=stockUniverse.find(x=>x.ticker===p.ticker);
+   if(item){if(p.sector)item.sector=p.sector;if(p.subsector)item.subsector=p.subsector;if(p.board)item.board=p.board;if(p.businessDescription)item.businessDescription=p.businessDescription}
+  }
+  try{localStorage.setItem('daffafx-idx-profile-cache-v1',JSON.stringify(profileCache))}catch(e){}
+  renderStocks();renderWatch();
+ }catch(e){console.warn('IDX issuer profiles unavailable',e)}
+}
 function renderStocks(){
- const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase();
- const sort=document.getElementById('stockSort').value;
+ const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase(),sort=document.getElementById('stockSort').value;
  let rows=stockUniverse.filter(x=>!q||x.ticker.toLowerCase().includes(q)||x.name.toLowerCase().includes(q));
  rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):a.ticker.localeCompare(b.ticker));
  document.getElementById('stockCount').textContent=rows.length.toLocaleString('id-ID')+' emiten';
  const shown=rows.slice(0,stockVisible);
- document.getElementById('stockRows').innerHTML=shown.length?shown.map(x=>'<tr><td><b>'+safe(x.ticker)+'</b></td><td>'+safe(x.name)+'</td><td><span class="tiny">'+safe(x.sector||'Belum tersedia')+'</span></td><td data-stock-price="'+safe(x.ticker)+'">—</td><td data-stock-change="'+safe(x.ticker)+'">—</td><td><button class="action" data-stock-ai="'+safe(x.ticker)+'" data-company="'+safe(x.name)+'">AI</button> <button class="btn" data-stock-watch="'+safe(x.ticker)+'">+ Pantau</button></td></tr>').join(''):'<tr><td colspan="6" class="empty">Tidak ditemukan emiten yang cocok dengan "'+safe(q)+'". Coba kode atau nama lain.</td></tr>';
- document.querySelectorAll('[data-stock-watch]').forEach(b=>b.addEventListener('click',()=>{addWatchSymbol(b.dataset.stockWatch);b.textContent='✓ Tersimpan';b.disabled=true}));
- document.querySelectorAll('[data-stock-ai]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('aiSymbol').value=b.dataset.stockAi;document.getElementById('aiQuestion').value='Jelaskan kondisi emiten, fundamental yang perlu diperiksa, peluang, risiko, dan faktor yang memengaruhi saham ini.';runAiAnalysis(b.dataset.stockAi,b.dataset.company)}));
- const more=document.getElementById('stockMoreBtn');more.style.display=rows.length>stockVisible?'inline-block':'none';more.textContent='Muat lebih banyak ('+(rows.length-stockVisible).toLocaleString('id-ID')+' tersisa)';
+ document.getElementById('stockRows').innerHTML=shown.length?shown.map(x=>'<tr><td><b>'+safe(x.ticker)+'</b></td><td>'+safe(x.name)+'</td><td data-stock-sector="'+safe(x.ticker)+'">'+safe(x.sector||'Memuat sektor…')+'</td><td data-stock-price="'+safe(x.ticker)+'">Memuat harga…</td><td data-stock-change="'+safe(x.ticker)+'">—</td><td><button class="action" data-stock-ai="'+safe(x.ticker)+'" data-company="'+safe(x.name)+'">AI</button> <button class="btn" data-stock-watch="'+safe(x.ticker)+'">+ Pantau</button></td></tr>').join(''):'<tr><td colspan="6" class="empty">Tidak ditemukan emiten yang cocok dengan "'+safe(q)+'".</td></tr>';
+ document.querySelectorAll('[data-stock-watch]').forEach(b=>b.addEventListener('click',()=>{addWatchSymbol(b.dataset.stockWatch);renderWatch();loadWatchQuotes();b.textContent='✓ Tersimpan';b.disabled=true}));
+ document.querySelectorAll('[data-stock-ai]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('aiSymbol').value=b.dataset.stockAi;document.getElementById('aiQuestion').value='Jelaskan kondisi emiten, fundamental, peluang, risiko, dan faktor yang memengaruhi saham ini.';runAiAnalysis(b.dataset.stockAi,b.dataset.company)}));
+ const more=document.getElementById('stockMoreBtn');more.style.display=rows.length>stockVisible?'inline-block':'none';more.textContent='Muat 12 emiten berikutnya ('+(rows.length-stockVisible).toLocaleString('id-ID')+' tersisa)';
 }
 async function loadVisibleStockQuotes(){
  const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase();
- const rows=stockUniverse.filter(x=>!q||x.ticker.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)).slice(0,10);
+ const rows=stockUniverse.filter(x=>!q||x.ticker.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)).slice(0,stockVisible);
  if(!rows.length)return;
- const symbols=rows.map(x=>x.ticker+'.JK');
+ loadStockProfiles([...rows.map(x=>x.ticker),...getWatch()]);
  try{
-  const j=await getQuoteSnapshot();
-  const wanted=new Set(symbols);
-  for(const quote of (j.data||[]).filter(x=>wanted.has(x.symbol))){
-   const ticker=quote.symbol.replace(/\\.JK$/,'');
-   const price=document.querySelector('[data-stock-price="'+ticker+'"]');
-   const change=document.querySelector('[data-stock-change="'+ticker+'"]');
-   if(price)price.textContent=quote.status==='ok'&&quote.price!=null?Number(quote.price).toLocaleString('id-ID'):'—';
-   if(change){change.textContent=quote.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote.changePct>=0?'#42c98a':'#ef7777'}
+  const j=await getQuoteSnapshot(),map=new Map((j.data||[]).map(x=>[String(x.symbol||'').replace(/\.JK$/i,''),x]));
+  for(const item of rows){
+   const quote=map.get(item.ticker),price=document.querySelector('[data-stock-price="'+item.ticker+'"]'),change=document.querySelector('[data-stock-change="'+item.ticker+'"]');
+   if(price)price.textContent=quote?.status==='ok'&&quote.price!=null?'Rp '+Number(quote.price).toLocaleString('id-ID'):'Tidak tersedia';
+   if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
   }
- }catch(e){console.warn('Zapi IDX quotes unavailable',e);const meta=document.getElementById('stockMeta');if(meta)meta.textContent='Direktori tersedia, tetapi quote belum dapat dimuat: '+e.message}
+ }catch(e){console.warn('IDX quotes unavailable',e);const meta=document.getElementById('stockMeta');if(meta)meta.textContent='Harga belum berhasil dimuat: '+e.message}
 }
 async function loadWatchQuotes(){
  const list=getWatch();if(!list.length)return;
+ loadStockProfiles(list);
  try{
-  const symbols=list.slice(0,50).map(x=>x+'.JK');
-  const j=await getQuoteSnapshot();
-  const wanted=new Set(symbols);
-  for(const quote of (j.data||[]).filter(x=>wanted.has(x.symbol))){
-   const ticker=quote.symbol.replace(/\\.JK$/,'');
-   const el=document.querySelector('[data-watch-price="'+ticker+'"]');
-   if(el)el.textContent=quote.status==='ok'&&quote.price!=null?Number(quote.price).toLocaleString('id-ID')+' IDR · '+(quote.changePct==null?'—':(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%'):'Quote belum tersedia';
+  const j=await getQuoteSnapshot(),map=new Map((j.data||[]).map(x=>[String(x.symbol||'').replace(/\.JK$/i,''),x]));
+  for(const ticker of list){
+   const quote=map.get(ticker),price=document.querySelector('[data-watch-price="'+ticker+'"]'),change=document.querySelector('[data-watch-change="'+ticker+'"]');
+   if(price)price.textContent=quote?.status==='ok'&&quote.price!=null?'Rp '+Number(quote.price).toLocaleString('id-ID'):'Tidak tersedia';
+   if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
+   const sector=document.querySelector('[data-watch-sector="'+ticker+'"]');if(sector)sector.textContent=stockUniverse.find(x=>x.ticker===ticker)?.sector||'Belum tersedia dari profil';
   }
  }catch(e){console.warn('Watchlist quotes unavailable',e)}
 }
@@ -263,30 +275,31 @@ async function loadStocks(){
  const body=document.getElementById('stockRows');body.innerHTML='<tr><td colspan="6" class="empty">Mengambil direktori emiten dari Zapi…</td></tr>';
  document.getElementById('stockMeta').textContent='Menghubungkan ke Zapi IDX Securities…';
  try{
-  const response=await fetch('/api/stocks',{cache:'no-store'});const payload=await response.json().catch(()=>({}));
+  const response=await fetch('/api/stocks',{cache:'no-store'}),payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.message||payload.hint||'HTTP '+response.status);
   if(!Array.isArray(payload.data)||!payload.data.length)throw new Error(payload.message||'Direktori Zapi kosong');
-  stockUniverse=payload.data;stockVisible=60;renderStocks();renderWatch();loadVisibleStockQuotes();loadWatchQuotes();
+  stockUniverse=payload.data.map(x=>({...x,...(profileCache[x.ticker]||{})}));stockVisible=12;renderStocks();
+  loadVisibleStockQuotes();loadWatchQuotes();
   try{localStorage.setItem('daffafx-idx-directory-v1',JSON.stringify({data:payload.data,source:payload.source,updatedAt:payload.updatedAt}))}catch(e){}
-  document.getElementById('stockMeta').textContent='Sumber: '+payload.source+' · '+payload.count.toLocaleString('id-ID')+' emiten · data direktori diperiksa '+new Date(payload.updatedAt).toLocaleString('id-ID')+'. '+(payload.note||'');
+  document.getElementById('stockMeta').textContent='Direktori: '+payload.count.toLocaleString('id-ID')+' emiten · Harga BEI dan profil sektor dimuat bertahap. Harga mengikuti tanggal data sumber.';
  }catch(err){
   let cached=null;try{cached=JSON.parse(localStorage.getItem('daffafx-idx-directory-v1')||'null')}catch(e){}
   if(cached&&Array.isArray(cached.data)&&cached.data.length){
-   stockUniverse=cached.data;stockVisible=60;renderStocks();renderWatch();loadVisibleStockQuotes();loadWatchQuotes();
-   document.getElementById('stockMeta').textContent='Koneksi Zapi gagal: '+err.message+' · Menampilkan cache lama dari '+(cached.source||'direktori emiten')+' · '+new Date(cached.updatedAt).toLocaleString('id-ID')+'.';
+   stockUniverse=cached.data.map(x=>({...x,...(profileCache[x.ticker]||{})}));stockVisible=12;renderStocks();loadVisibleStockQuotes();loadWatchQuotes();
+   document.getElementById('stockMeta').textContent='Koneksi Zapi gagal: '+err.message+' · Menampilkan direktori cache '+new Date(cached.updatedAt).toLocaleString('id-ID')+'.';
   }else{
    document.getElementById('stockCount').textContent='Tidak tersedia';
    body.innerHTML='<tr><td colspan="6" class="empty">Direktori belum dapat dimuat: '+safe(err.message)+'</td></tr>';
-   document.getElementById('stockMeta').textContent='Periksa ZAPI_API_KEY pada Vercel Production, pastikan key aktif, lalu redeploy. Detail: '+err.message;
+   document.getElementById('stockMeta').textContent='Periksa ZAPI_API_KEY di Vercel Production. Detail: '+err.message;
   }
  }
 }
-document.getElementById('stockSearchBtn').addEventListener('click',()=>{stockVisible=60;renderStocks();loadVisibleStockQuotes()});
-document.getElementById('stockSearch').addEventListener('input',()=>{stockVisible=60;renderStocks()});
-document.getElementById('stockSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){stockVisible=60;renderStocks();loadVisibleStockQuotes()}});
+document.getElementById('stockSearchBtn').addEventListener('click',()=>{stockVisible=12;renderStocks();loadVisibleStockQuotes()});
+document.getElementById('stockSearch').addEventListener('input',()=>{stockVisible=12;renderStocks();loadVisibleStockQuotes()});
+document.getElementById('stockSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){stockVisible=12;renderStocks();loadVisibleStockQuotes()}});
 document.getElementById('stockSort').addEventListener('change',()=>{renderStocks();loadVisibleStockQuotes()});
-document.getElementById('stockRefreshBtn').addEventListener('click',loadStocks);
-document.getElementById('stockMoreBtn').addEventListener('click',()=>{stockVisible+=60;renderStocks()});
+document.getElementById('stockRefreshBtn').addEventListener('click',()=>{quoteSnapshot=null;quoteSnapshotAt=0;loadStocks()});
+document.getElementById('stockMoreBtn').addEventListener('click',()=>{stockVisible+=12;renderStocks();loadVisibleStockQuotes()});
 loadStocks();
 
 async function runAiAnalysis(symbol,company=''){
