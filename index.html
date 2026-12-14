@@ -76,20 +76,27 @@ mountTradingView();
 
 async function loadIndexQuote(){
  const cards=[...document.querySelectorAll('#overview .metric')];
- const symbolMap={'IHSG':'^JKSE','LQ45':'^JKLQ45','IDX30':'IDX30.JK'};
  try{
-  const symbols=Object.values(symbolMap).map(encodeURIComponent).join(',');
-  const r=await fetch('/api/market/quote?symbol='+symbols,{cache:'no-store'}),j=await r.json();
-  for(const [label,symbol] of Object.entries(symbolMap)){
+  const r=await fetch('/api/market/ihsg',{cache:'no-store'}),j=await r.json();
+  const map={IHSG:'COMPOSITE',LQ45:'LQ45',IDX30:'IDX30'};
+  for(const [label,code] of Object.entries(map)){
    const card=cards.find(c=>c.querySelector('label')?.textContent.trim()===label);
-   const x=(j.data||[]).find(v=>v.symbol===symbol&&v.status==='ok');
+   const item=(j.data||[]).find(x=>x.code===code&&x.status==='ok');
    if(!card)continue;
-   if(x){
-    card.querySelector('strong').textContent=x.price==null?'—':Number(x.price).toLocaleString('id-ID',{maximumFractionDigits:2});
-    card.querySelector('.tiny').textContent=(x.changePct==null?'Perubahan belum tersedia':(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%')+' · Yahoo Finance · tertunda · '+(x.marketTime?new Date(x.marketTime).toLocaleString('id-ID'):'waktu tidak tersedia');
-   }else card.querySelector('.tiny').textContent='Quote belum tersedia dari Yahoo Finance.';
+   const strong=card.querySelector('strong'),small=card.querySelector('.tiny');
+   if(item){
+    strong.textContent=Number(item.price).toLocaleString('id-ID',{maximumFractionDigits:2});
+    const change=item.changePct==null?'Perubahan belum tersedia':(item.changePct>=0?'+':'')+Number(item.changePct).toFixed(2)+'%';
+    small.textContent=change+' · '+(item.source||'TradingView')+' · snapshot '+new Date(j.updatedAt).toLocaleString('id-ID');
+   }else{
+    strong.textContent='—';
+    small.textContent='Snapshot indeks belum tersedia dari TradingView.';
+   }
   }
- }catch(e){console.warn('Index quotes unavailable',e)}
+ }catch(e){
+  console.warn('IDX index snapshot unavailable',e);
+  cards.forEach(card=>{const small=card.querySelector('.tiny');if(small)small.textContent='Koneksi snapshot indeks gagal; chart utama tetap melalui TradingView.'});
+ }
 }
 loadIndexQuote();setInterval(loadIndexQuote,60000);
 
