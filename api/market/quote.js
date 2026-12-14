@@ -34,18 +34,18 @@ async function fetchSummary() {
 }
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=180");
+  res.setHeader("Cache-Control", "s-maxage=28800, stale-while-revalidate=43200");
   if (req.method !== "GET") return res.status(405).json({ status: "error", message: "Gunakan GET." });
-  const symbols = String(req.query?.symbol || "").toUpperCase().split(",")
-    .map(s => s.replace(/\.JK$/, "").trim()).filter(s => /^[A-Z0-9]{2,8}$/.test(s)).slice(0, 10);
-  if (!symbols.length) return res.status(400).json({ status: "error", message: "Kode saham tidak valid." });
+  const requested = String(req.query?.symbol || "").toUpperCase().split(",")
+    .map(s => s.replace(/\.JK$/, "").trim()).filter(s => /^[A-Z0-9]{2,8}$/.test(s)).slice(0, 50);
   try {
     const { payload, rows } = await fetchSummary();
-    const wanted = new Set(symbols);
-    const found = rows.filter(row => wanted.has(clean(pick(row, ["StockCode","Code","ticker","symbol"])).toUpperCase()));
-    const data = symbols.map(symbol => {
-      const row = found.find(x => clean(pick(x, ["StockCode","Code","ticker","symbol"])).toUpperCase() === symbol);
-      if (!row) return { status: "unavailable", symbol: symbol + ".JK", message: "Belum ada baris quote untuk kode ini pada ringkasan perdagangan Zapi." };
+    const normalizedRows = rows.map(row => ({
+      sourceRow: row,
+      code: clean(pick(row, ["StockCode","Code","ticker","symbol"])).toUpperCase()
+    })).filter(x => /^[A-Z0-9]{2,8}$/.test(x.code));
+    const selected = requested.length ? normalizedRows.filter(x => requested.includes(x.code)) : normalizedRows;
+    const data = selected.map(({ sourceRow: row, code: symbol }) => {
       const price = numberOrNull(pick(row, ["Close","Last","Price","LastPrice"]));
       const previous = numberOrNull(pick(row, ["Previous","PreviousClose","PrevClose"]));
       let changePct = numberOrNull(pick(row, ["percentage","Percentage","ChangePercent","ChangePct","persen"]));
@@ -66,7 +66,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       status: data.some(x => x.status === "ok") ? "ok" : "unavailable",
       source: "Zapi · IDX stock-summary", updatedAt: payload.timestamp || new Date().toISOString(),
-      data, note: "Snapshot ringkasan perdagangan BEI dari Zapi. Waktu dan keterlambatan mengikuti sumber IDX."
+      count: data.length, data, note: "Snapshot ringkasan perdagangan BEI dari Zapi. Waktu dan keterlambatan mengikuti sumber IDX."
     });
   } catch (error) {
     console.error("[api/market/quote] Zapi:", error);
@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       message: String(error.message || error),
       hint: "Periksa ZAPI_API_KEY di Vercel Production lalu redeploy.",
       updatedAt: new Date().toISOString(),
-      data: symbols.map(symbol => ({ status: "unavailable", symbol: symbol + ".JK", message: String(error.message || error) }))
+      data: requested.map(symbol => ({ status: "unavailable", symbol: symbol + ".JK", message: String(error.message || error) }))
     });
   }
 }
