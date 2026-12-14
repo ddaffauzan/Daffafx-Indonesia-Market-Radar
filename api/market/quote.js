@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       if (changePct === null && price !== null && previous !== null && previous !== 0) changePct = (price - previous) / previous * 100;
       return {
         status: price === null ? "unavailable" : "ok", symbol: symbol + ".JK",
-        price, previousClose: previous, changePct,
+        price, previousClose: previous, change: numberOrNull(pick(row, ["Change","change"])), changePct,
         open: numberOrNull(pick(row, ["OpenPrice","Open"])),
         dayHigh: numberOrNull(pick(row, ["High","DayHigh"])),
         dayLow: numberOrNull(pick(row, ["Low","DayLow"])),
