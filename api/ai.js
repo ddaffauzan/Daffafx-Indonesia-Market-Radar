@@ -52,26 +52,58 @@ async function getFundamentals(symbol) {
 async function getQuote(symbol) {
   const key = process.env.ZAPI_API_KEY;
   if (!key) throw new Error("ZAPI_API_KEY belum disetel di Vercel.");
-  const url = "https://api.zapi.ink/v1/finance:idx/stock-summary?length=10&start=0&code=" + encodeURIComponent(symbol.replace(/\\.JK$/i, ""));
-  const data = await fetchJson(url, { headers: { "x-api-key": key, accept: "application/json" } }, 5000);
-  const rows = data?.data?.data || data?.data?.items || [];
-  const row = rows.find(item => String(item.StockCode || item.Code || "").toUpperCase() === symbol.replace(/\\.JK$/i, "").toUpperCase()) || rows[0];
-  if (!row) throw new Error("Quote emiten tidak ditemukan pada Zapi IDX stock-summary.");
+  const code = symbol.replace(/\\.JK$/i, "").toUpperCase();
+  const url = "https://api.zapi.ink/v1/finance:idx/stock-summary?length=10&start=0&code=" + encodeURIComponent(code);
+  const payload = await fetchJson(url, { headers: { "x-api-key": key, accept: "application/json" } }, 5000);
+  const rows = payload?.data?.data || payload?.data?.items || [];
+  const row = rows.find(item => String(item.StockCode || item.Code || item.ticker || "").toUpperCase() === code);
+  if (!row) throw new Error("Quote tepat untuk " + code + " tidak ditemukan; AI tidak akan memakai harga emiten lain.");
   const n = value => { const result = Number(value); return value === null || value === undefined || value === "" || !Number.isFinite(result) ? null : result; };
   const price = n(row.Close ?? row.Last ?? row.Price);
   const previousClose = n(row.Previous ?? row.PreviousClose ?? row.PrevClose);
-  const changePct = n(row.percentage ?? row.persen ?? row.ChangePct) ?? (price !== null && previousClose ? (price / previousClose - 1) * 100 : null);
+  const change = n(row.Change ?? row.change);
+  const changePct = n(row.percentage ?? row.persen ?? row.ChangePct) ?? (price !== null && previousClose !== null && previousClose !== 0 ? (price / previousClose - 1) * 100 : null);
   return {
-    symbol: symbol.replace(/\\.JK$/i, "") + ".JK",
-    price, previousClose, changePct,
-    return5SessionsPct: null, return1MonthPct: null, return3MonthsPct: null,
-    sixMonthHigh: null, sixMonthLow: null,
-    volume: n(row.Volume), currency: "IDR",
-    marketTime: row.Date || data.timestamp || null,
-    observations: 1, source: "Zapi · IDX stock-summary",
+    symbol: code + ".JK", price, previousClose, change, changePct,
+    open: n(row.OpenPrice ?? row.Open), high: n(row.High), low: n(row.Low),
+    volume: n(row.Volume), value: n(row.Value), frequency: n(row.Frequency),
+    foreignBuy: n(row.ForeignBuy), foreignSell: n(row.ForeignSell),
+    currency: "IDR", marketTime: row.Date || payload.timestamp || null,
+    source: "Zapi · IDX stock-summary",
     sourceUrl: "https://zapi.ink/api/finance/idx/stock-summary",
-    note: "Snapshot ringkasan perdagangan IDX melalui Zapi. Riwayat teknikal multi-bulan tidak tersedia dari endpoint ini."
+    note: "Snapshot ringkasan perdagangan BEI. Waktu dan keterlambatan mengikuti sumber IDX."
   };
+}
+async function getIssuerProfile(symbol) {
+  const key = process.env.ZAPI_API_KEY;
+  if (!key) return { status: "not_configured" };
+  const code = symbol.replace(/\\.JK$/i, "").toUpperCase();
+  try {
+    const payload = await fetchJson("https://api.zapi.ink/v1/finance:idx/company-profile?code=" + encodeURIComponent(code), {
+      headers: { "x-api-key": key, accept: "application/json" }
+    }, 4500);
+    const p = payload?.data?.data && !Array.isArray(payload.data.data) ? payload.data.data : payload?.data;
+    if (!p || typeof p !== "object") throw new Error("Profil emiten kosong.");
+    const first = (...keys) => {
+      for (const key of keys) {
+        const entry = Object.entries(p).find(([k,v]) => k.toLowerCase() === key.toLowerCase() && v !== null && v !== undefined && v !== "");
+        if (entry) return entry[1];
+      }
+      return null;
+    };
+    return {
+      status: "available", symbol: code,
+      name: first("name","companyName","NamaEmiten"),
+      sector: first("sector","sectorName","Sector"),
+      subsector: first("subsector","subSector","SubSector","industry"),
+      businessDescription: first("businessDescription","business","BusinessActivity","KegiatanUsaha","description"),
+      board: first("board","ListingBoard","listingBoard"),
+      source: "Zapi · IDX Company Profile",
+      updatedAt: payload.timestamp || null
+    };
+  } catch (error) {
+    return { status: "unavailable", message: String(error.message || error) };
+  }
 }
 async function gemini(prompt, maxTokens = 1800, timeoutMs = 6000) {
   const key = process.env.GEMINI_API_KEY;
@@ -130,8 +162,9 @@ export default async function handler(req, res) {
   const question = String(body.question || "Buat analisis menyeluruh mengenai kondisi, fundamental, peluang, risiko, dan hal yang perlu dipantau.").slice(0, 1500);
   if (!/^[A-Z0-9]{2,8}(\.JK)?$/.test(symbol)) return res.status(400).json({ message: "Kode emiten tidak valid." });
 
-  const [quoteState, fundamentals] = await Promise.all([
+  const [quoteState, issuerProfile, fundamentals] = await Promise.all([
     getQuote(symbol).then(quote => ({ quote, error: null })).catch(error => ({ quote: null, error: String(error.message || error) })),
+    getIssuerProfile(symbol),
     getFundamentals(symbol)
   ]);
   const { quote, error: quoteError } = quoteState;
@@ -141,7 +174,7 @@ export default async function handler(req, res) {
     "Jangan menyamakan timestamp pemeriksaan dengan tanggal data pasar. Cantumkan waktu pasar dari marketTime dan tanggal laporan dari filingDate. Jika harga Yahoo tertunda, sebut harga referensi tertunda.",
     "Jangan menulis saran generik panjang yang menyuruh pengguna memeriksa semuanya jika data sudah ada. Baca payload dan jelaskan angka, arah perubahan antarperiode, kualitas laba, likuiditas, leverage, arus kas, valuasi, dividen, serta aksi korporasi hanya jika tersedia. Jika payload berisi struktur JSON yang tidak dikenal, jelaskan bahwa datanya diterima tetapi belum dapat diinterpretasikan dengan andal.",
     "OUTPUT WAJIB DENGAN BAGIAN BERIKUT:",
-    "1. PROFIL EMITEN — nama, kode, sektor/bisnis hanya jika didukung direktori; jelaskan sumber pendapatan utama hanya jika payload mendukung.",
+    "1. PROFIL EMITEN — nama, kode, sektor/subsektor, papan, dan kegiatan usaha berdasarkan profil resmi jika tersedia; jangan menebak sektor.",
     "2. RINGKASAN EKSEKUTIF — 3-5 poin paling penting dan status kelengkapan data.",
     "3. KONDISI SAHAM — harga, perubahan harian, return 5 sesi/1 bulan/3 bulan, rentang 6 bulan, volume dan waktu referensi jika tersedia. Jelaskan momentum tanpa mengklaim sebab yang tidak ada.",
     "4. KINERJA KEUANGAN — bandingkan maksimal 4 periode laporan; pendapatan, laba kotor/operasi/bersih, margin, pertumbuhan YoY/QoQ jika ada. Bahas apakah pertumbuhan laba sejalan dengan pendapatan.",
@@ -155,6 +188,7 @@ export default async function handler(req, res) {
     "Gunakan tabel ringkas untuk metrik jika ada beberapa periode. Beri label FAKTA, INTERPRETASI, dan BELUM TERSEDIA. Hindari pengulangan dan hindari kalimat kosong seperti 'investor wajib melakukan analisis mendalam'.",
     "IDENTITAS: " + symbol + " | " + (company || "Nama belum tersedia dari direktori"),
     "PERTANYAAN PENGGUNA: " + question,
+    "PROFIL RESMI EMITEN: " + clip(issuerProfile, 3500),
     "DATA HARGA: " + clip(quote || { status: "unavailable", error: quoteError }, 4500),
     "DATA FUNDAMENTAL, RASIO, DIVIDEN, AKSI KORPORASI, STRUKTUR MODAL: " + clip(fundamentals, 19000)
   ].join("\n\n");
@@ -162,9 +196,9 @@ export default async function handler(req, res) {
   try {
     const result = await gemini(prompt, 1900, 6000);
     return res.status(200).json({
-      status: "ok", symbol, company, quote, quoteError, fundamentals,
+      status: "ok", symbol, company, quote, quoteError, issuerProfile, fundamentals,
       model: result.model,
-      sourceNote: (quote ? "Harga ringkasan perdagangan IDX melalui Zapi; waktu data mengikuti sumber dan bukan klaim real-time resmi." : "Harga saham tidak berhasil diambil.") +
+      sourceNote: (quote ? "Harga ringkasan perdagangan IDX melalui Zapi; waktu data mengikuti sumber dan bukan klaim real-time resmi." : "Harga saham tidak berhasil diambil.") + (issuerProfile.status === "available" ? " Profil sektor dan kegiatan usaha diambil dari profil emiten BEI via Zapi." : " Profil sektor emiten belum berhasil diambil.") +
         (fundamentals.status === "not_configured" ? " Kredensial sumber fundamental lama belum disetel; harga referensi diambil melalui Zapi." : " Data fundamental mengikuti ketersediaan laporan dan cakupan endpoint IDXAPI."),
       answer: result.answer, updatedAt: new Date().toISOString()
     });
