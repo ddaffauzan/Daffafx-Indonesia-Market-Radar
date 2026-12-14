@@ -34,7 +34,7 @@ async function fetchSummary() {
 }
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "s-maxage=28800, stale-while-revalidate=43200");
+  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
   if (req.method !== "GET") return res.status(405).json({ status: "error", message: "Gunakan GET." });
   const requested = String(req.query?.symbol || "").toUpperCase().split(",")
     .map(s => s.replace(/\.JK$/, "").trim()).filter(s => /^[A-Z0-9]{2,8}$/.test(s)).slice(0, 50);
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
       const price = numberOrNull(pick(row, ["Close","Last","Price","LastPrice"]));
       const previous = numberOrNull(pick(row, ["Previous","PreviousClose","PrevClose"]));
       let changePct = numberOrNull(pick(row, ["percentage","Percentage","ChangePercent","ChangePct","persen"]));
-      if (changePct === null && price !== null && previous) changePct = (price - previous) / previous * 100;
+      if (changePct === null && price !== null && previous !== null && previous !== 0) changePct = (price - previous) / previous * 100;
       return {
         status: price === null ? "unavailable" : "ok", symbol: symbol + ".JK",
         price, previousClose: previous, changePct,
