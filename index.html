@@ -190,8 +190,8 @@ document.getElementById('addWatch').addEventListener('click',()=>{
 });
 document.getElementById('watchInput').addEventListener('input',renderWatchSearch);
 document.getElementById('watchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('[data-watch-pick]');if(first)first.click();else document.getElementById('addWatch').click()}});
-renderWatch();
 let stockUniverse=[],stockVisible=60;
+renderWatch();
 function renderStocks(){
  const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase();
  const sort=document.getElementById('stockSort').value;
