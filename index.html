@@ -100,12 +100,24 @@ async function loadIndexQuote(){
 }
 loadIndexQuote();setInterval(loadIndexQuote,60000);
 
+let quoteSnapshotPromise=null,quoteSnapshot=null;
+async function getQuoteSnapshot(){
+ if(quoteSnapshot)return quoteSnapshot;
+ if(!quoteSnapshotPromise){
+  quoteSnapshotPromise=fetch('/api/market/quote',{cache:'no-store'}).then(async r=>{
+   const j=await r.json();if(!r.ok)throw Error(j.message||'Quote snapshot gagal');
+   quoteSnapshot=j;return j;
+  }).catch(e=>{quoteSnapshotPromise=null;throw e});
+ }
+ return quoteSnapshotPromise;
+}
 async function loadMarketWatch(){
  const body=document.getElementById('marketWatchRows');if(!body)return;
  const symbols=['BBCA.JK','BBRI.JK','BMRI.JK','TLKM.JK','ASII.JK','ADRO.JK','ANTM.JK','GOTO.JK'];
  try{
-  const r=await fetch('/api/market/quote?symbol='+symbols.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
-  const rows=(j.data||[]).filter(x=>x.status==='ok');
+  const j=await getQuoteSnapshot();
+  const wanted=new Set(symbols);
+  const rows=(j.data||[]).filter(x=>wanted.has(x.symbol)&&x.status==='ok');
   body.innerHTML=rows.length?rows.map(x=>'<tr><td><b>'+safe(x.symbol.replace('.JK',''))+'</b></td><td>'+ (x.price==null?'—':Number(x.price).toLocaleString('id-ID'))+'</td><td style="color:'+(x.changePct>=0?'#42c98a':'#ef7777')+'">'+(x.changePct==null?'—':(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%')+'</td><td>'+(x.volume==null?'—':Number(x.volume).toLocaleString('id-ID'))+'</td><td>'+(x.marketTime?new Date(x.marketTime).toLocaleString('id-ID'):'—')+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">Harga referensi belum tersedia dari penyedia.</td></tr>';
  }catch(e){body.innerHTML='<tr><td colspan="5" class="empty">Koneksi harga referensi gagal.</td></tr>'}
 }
@@ -217,9 +229,9 @@ async function loadVisibleStockQuotes(){
  if(!rows.length)return;
  const symbols=rows.map(x=>x.ticker+'.JK');
  try{
-  const r=await fetch('/api/market/quote?symbol='+symbols.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
-  if(!r.ok)throw Error(j.message||'HTTP '+r.status);
-  for(const quote of (j.data||[])){
+  const j=await getQuoteSnapshot();
+  const wanted=new Set(symbols);
+  for(const quote of (j.data||[]).filter(x=>wanted.has(x.symbol))){
    const ticker=quote.symbol.replace(/\\.JK$/,'');
    const price=document.querySelector('[data-stock-price="'+ticker+'"]');
    const change=document.querySelector('[data-stock-change="'+ticker+'"]');
@@ -231,9 +243,10 @@ async function loadVisibleStockQuotes(){
 async function loadWatchQuotes(){
  const list=getWatch();if(!list.length)return;
  try{
-  const symbols=list.slice(0,10).map(x=>x+'.JK');
-  const r=await fetch('/api/market/quote?symbol='+symbols.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
-  for(const quote of (j.data||[])){
+  const symbols=list.slice(0,50).map(x=>x+'.JK');
+  const j=await getQuoteSnapshot();
+  const wanted=new Set(symbols);
+  for(const quote of (j.data||[]).filter(x=>wanted.has(x.symbol))){
    const ticker=quote.symbol.replace(/\\.JK$/,'');
    const el=document.querySelector('[data-watch-price="'+ticker+'"]');
    if(el)el.textContent=quote.status==='ok'&&quote.price!=null?Number(quote.price).toLocaleString('id-ID')+' IDR · '+(quote.changePct==null?'—':(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%'):'Quote belum tersedia';
