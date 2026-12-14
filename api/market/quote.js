@@ -1,18 +1,82 @@
-async function quote(symbol){
- const ticker=symbol.startsWith("^")?symbol:(symbol.endsWith(".JK")?symbol:symbol+".JK");
- const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
- try{
-  const r=await fetch("https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(ticker)+"?range=5d&interval=1d",{signal:c.signal,headers:{"user-agent":"Mozilla/5.0 DaffaFxMarketRadar/2.0"}});
-  if(!r.ok)throw Error("Yahoo Finance HTTP "+r.status);
-  const j=await r.json(),x=j?.chart?.result?.[0];if(!x)throw Error(j?.chart?.error?.description||"Quote tidak tersedia");
-  const m=x.meta||{},raw=x.indicators?.quote?.[0]||{},cl=(raw.close||[]).filter(Number.isFinite),price=m.regularMarketPrice??cl.at(-1)??null,prev=m.chartPreviousClose??cl.at(-2)??null,vol=(raw.volume||[]).filter(Number.isFinite).at(-1)??null;
-  return {status:"ok",symbol:m.symbol||ticker,price,previousClose:prev,changePct:price!=null&&prev?(price-prev)/prev*100:null,open:m.regularMarketOpen??null,dayHigh:m.regularMarketDayHigh??null,dayLow:m.regularMarketDayLow??null,volume:vol,currency:m.currency||"IDR",marketTime:m.regularMarketTime?new Date(m.regularMarketTime*1000).toISOString():null,source:"Yahoo Finance",sourceUrl:"https://finance.yahoo.com/quote/"+ticker};
- }finally{clearTimeout(t)}
+// IDX stock quotes via Zapi stock-summary. API key remains on the server.
+const clean = v => String(v ?? "").trim();
+function pick(row, names) {
+  if (!row || typeof row !== "object") return null;
+  for (const name of names) {
+    const item = Object.entries(row).find(([key, value]) =>
+      key.toLowerCase() === name.toLowerCase() && value !== null && value !== undefined && value !== ""
+    );
+    if (item) return item[1];
+  }
+  return null;
 }
-export default async function handler(req,res){
- res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","s-maxage=60, stale-while-revalidate=120");
- const symbols=String(req.query?.symbol||"^JKSE").toUpperCase().split(",").slice(0,10).filter(s=>/^\^?[A-Z0-9.]{1,12}$/.test(s));
- if(!symbols.length)return res.status(400).json({status:"error",message:"Kode simbol tidak valid."});
- const data=await Promise.all(symbols.map(async s=>{try{return await quote(s)}catch(e){return {status:"unavailable",symbol:s,message:String(e.message||e)}}}));
- res.status(200).json({status:data.some(x=>x.status==="ok")?"partial_or_ok":"unavailable",source:"Yahoo Finance chart",updatedAt:new Date().toISOString(),data,note:"Harga dapat tertunda; bukan feed real-time resmi BEI."});
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(String(value).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+function rowsFrom(payload) {
+  const candidates = [payload?.data?.data, payload?.data?.items, payload?.data?.results, payload?.data, payload?.items, payload];
+  return candidates.find(Array.isArray) || [];
+}
+async function fetchSummary() {
+  const key = process.env.ZAPI_API_KEY;
+  if (!key) throw new Error("ZAPI_API_KEY belum ditemukan di Vercel.");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const url = "https://api.zapi.ink/v1/finance:idx/stock-summary?length=5000&start=0";
+    const response = await fetch(url, { headers: { "x-api-key": key, accept: "application/json" }, signal: controller.signal });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error("Zapi HTTP " + response.status + ": " + String(payload.message || payload.error || "permintaan ditolak").slice(0, 180));
+    return { payload, rows: rowsFrom(payload) };
+  } finally { clearTimeout(timer); }
+}
+export default async function handler(req, res) {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=180");
+  if (req.method !== "GET") return res.status(405).json({ status: "error", message: "Gunakan GET." });
+  const symbols = String(req.query?.symbol || "").toUpperCase().split(",")
+    .map(s => s.replace(/\.JK$/, "").trim()).filter(s => /^[A-Z0-9]{2,8}$/.test(s)).slice(0, 10);
+  if (!symbols.length) return res.status(400).json({ status: "error", message: "Kode saham tidak valid." });
+  try {
+    const { payload, rows } = await fetchSummary();
+    const wanted = new Set(symbols);
+    const found = rows.filter(row => wanted.has(clean(pick(row, ["StockCode","Code","ticker","symbol"])).toUpperCase()));
+    const data = symbols.map(symbol => {
+      const row = found.find(x => clean(pick(x, ["StockCode","Code","ticker","symbol"])).toUpperCase() === symbol);
+      if (!row) return { status: "unavailable", symbol: symbol + ".JK", message: "Belum ada baris quote untuk kode ini pada ringkasan perdagangan Zapi." };
+      const price = numberOrNull(pick(row, ["Close","Last","Price","LastPrice"]));
+      const previous = numberOrNull(pick(row, ["Previous","PreviousClose","PrevClose"]));
+      let changePct = numberOrNull(pick(row, ["percentage","Percentage","ChangePercent","ChangePct","persen"]));
+      if (changePct === null && price !== null && previous) changePct = (price - previous) / previous * 100;
+      return {
+        status: price === null ? "unavailable" : "ok", symbol: symbol + ".JK",
+        price, previousClose: previous, changePct,
+        open: numberOrNull(pick(row, ["OpenPrice","Open"])),
+        dayHigh: numberOrNull(pick(row, ["High","DayHigh"])),
+        dayLow: numberOrNull(pick(row, ["Low","DayLow"])),
+        volume: numberOrNull(pick(row, ["Volume","TradeVolume"])),
+        currency: "IDR",
+        marketTime: pick(row, ["Date","TradeDate","UpdatedAt"]) || payload.timestamp || null,
+        source: "Zapi · IDX stock-summary",
+        sourceUrl: "https://zapi.ink/api/finance/idx/stock-summary"
+      };
+    });
+    return res.status(200).json({
+      status: data.some(x => x.status === "ok") ? "ok" : "unavailable",
+      source: "Zapi · IDX stock-summary", updatedAt: payload.timestamp || new Date().toISOString(),
+      data, note: "Snapshot ringkasan perdagangan BEI dari Zapi. Waktu dan keterlambatan mengikuti sumber IDX."
+    });
+  } catch (error) {
+    console.error("[api/market/quote] Zapi:", error);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(502).json({
+      status: "unavailable", source: "Zapi · IDX stock-summary",
+      message: String(error.message || error),
+      hint: "Periksa ZAPI_API_KEY di Vercel Production lalu redeploy.",
+      updatedAt: new Date().toISOString(),
+      data: symbols.map(symbol => ({ status: "unavailable", symbol: symbol + ".JK", message: String(error.message || error) }))
+    });
+  }
 }
