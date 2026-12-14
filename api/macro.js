@@ -41,7 +41,7 @@ async function fetchCountry(country, codes) {
   const timeout = setTimeout(() => controller.abort(), 6500);
   try {
     const path = codes.map(encodeURIComponent).join(";");
-    const url = "https://api.worldbank.org/v2/country/" + country + "/indicator/" + path + "?format=json&mrnev=1&per_page=1000";
+    const url = "https://api.worldbank.org/v2/country/" + country + "/indicator/" + path + "?format=json&source=2&mrnev=1&per_page=1000";
     const response = await fetch(url, {signal:controller.signal, headers:{accept:"application/json", "user-agent":"DaffaFxIndonesiaMarketRadar/3.0"}});
     if (!response.ok) throw new Error("World Bank HTTP " + response.status);
     const body = await response.json();
