@@ -14,7 +14,7 @@
 <div class="card"><div class="head"><div><b>IHSG · Jakarta Composite Index</b><div class="tiny">TradingView Advanced Chart · IDX:COMPOSITE</div></div><span class="pill">WIDGET PASAR</span></div><div id="tvChart" class="chartbox"><div class="empty">Memuat grafik IHSG TradingView…</div></div><div class="tiny" style="margin-top:8px">Data dan waktu pembaruan mengikuti penyedia TradingView. Status real-time/delayed mengikuti hak data bursa, bukan paket akun TradingView. <a href="https://www.tradingview.com/markets/indices/quotes-all/" target="_blank" rel="noopener" style="color:#d6ad55">Lihat cakupan pasar</a>.</div></div>
 <div class="grid" style="margin-top:12px"><div class="card metric"><label>IHSG</label><strong>—</strong><span class="tiny">Menunggu konektor harga terverifikasi</span></div><div class="card metric"><label>LQ45</label><strong>—</strong><span class="tiny">Menunggu konektor harga terverifikasi</span></div><div class="card metric"><label>IDX30</label><strong>—</strong><span class="tiny">Menunggu konektor harga terverifikasi</span></div><div class="card metric"><label>STATUS BURSA</label><strong style="font-size:17px">—</strong><span class="tiny">Belum ada feed status bursa</span></div></div>
 <div class="card" style="margin-top:12px"><div class="head"><b>Indonesia Economic Snapshot</b><span>INDIKATOR MAKRO · WORLD BANK OPEN DATA</span></div><div id="overviewMacroGrid" class="grid"><div class="empty">Mengambil data inflasi, pertumbuhan ekonomi, kemiskinan, pengangguran, dan indikator nasional…</div></div><div class="tiny" style="margin-top:10px">Nilai dan tahun observasi terakhir dari World Bank. Untuk angka bulanan/triwulanan BPS dan BI yang lebih mutakhir, aktifkan konektor API resmi BPS dan BI. Data bukan real-time pasar.</div><div class="toolbar"><button class="action" data-go="economy">Lihat seluruh indikator ekonomi</button></div></div>
-<div class="cols"><div class="card"><div class="head"><b>Pantauan Saham Likuid</b><span>REFERENSI QUOTE · DELAYED</span></div><div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>HARGA</th><th>PERUBAHAN</th><th>VOLUME</th><th>WAKTU</th></tr></thead><tbody id="marketWatchRows"><tr><td colspan="5" class="empty">Mengambil harga referensi…</td></tr></tbody></table></div><div class="tiny">Daftar pantauan pilihan, bukan peringkat saham paling aktif. Sumber Yahoo Finance; data dapat tertunda.</div></div><div class="card"><div class="head"><b>Market Breadth</b><span>ADVANCE / DECLINE · DELAYED</span></div><div id="marketBreadth" class="empty">Mengambil breadth saham IDX…</div></div></div>
+<div class="cols"><div class="card"><div class="head"><b>Pantauan Saham Likuid</b><span>REFERENSI QUOTE · DELAYED</span></div><div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>HARGA</th><th>PERUBAHAN</th><th>VOLUME</th><th>WAKTU</th></tr></thead><tbody id="marketWatchRows"><tr><td colspan="5" class="empty">Mengambil harga referensi…</td></tr></tbody></table></div><div class="tiny">Daftar pantauan pilihan, bukan peringkat saham paling aktif. Sumber ringkasan perdagangan Zapi/IDX; waktu data mengikuti penyedia.</div></div><div class="card"><div class="head"><b>Market Breadth</b><span>ADVANCE / DECLINE · DELAYED</span></div><div id="marketBreadth" class="empty">Mengambil breadth saham IDX…</div></div></div>
 <div class="cols"><div class="card"><div class="head"><b>Berita Pasar Terbaru</b><span>GOOGLE NEWS RSS</span></div><div id="overviewNews" class="feed"><div class="empty">Memuat berita…</div></div></div><div class="card"><div class="head"><b>Faktor Makro Utama</b><span>INDONESIA</span></div><div class="tiny">Dashboard mencakup inflasi, BI-Rate, nilai tukar, cadangan devisa, PDB, neraca perdagangan, APBN, PMI, tenaga kerja, kredit, likuiditas, dan stabilitas sistem keuangan. Nilai indikator akan muncul setelah konektor resmi masing-masing tersedia.</div><div class="toolbar"><button class="action" data-go="economy">Buka data ekonomi</button></div></div></div>
 </section>
 
@@ -23,11 +23,11 @@
  <div class="head"><div><b>DAFFAFX AI · EMITEN INTELLIGENCE</b><div class="tiny">Cari emiten dengan bahasa biasa dan minta analisis berbasis data yang berhasil diambil.</div></div><span class="pill">GEMINI AI</span></div>
  <div class="toolbar"><input id="aiSymbol" class="field" style="width:130px" placeholder="Kode/nama emiten, mis. BBCA"><input id="aiQuestion" class="field" style="flex:1;min-width:220px" placeholder="Contoh: analisis fundamental, risiko, dan faktor yang perlu dipantau…"><button class="action" id="aiDiscover">Cari emiten dengan AI</button><button class="action" id="aiAnalyze">Analisis AI</button></div>
  <div id="aiResult" class="notice" style="margin:0;display:none;white-space:pre-wrap"></div>
- <div class="tiny" style="margin-top:8px">AI hanya menjelaskan data yang tersedia. Harga Yahoo Finance bisa tertunda; AI memerlukan GEMINI_API_KEY; analisis fundamental lebih lengkap jika IDXAPI_API_KEY juga disetel di Vercel.</div>
+ <div class="tiny" style="margin-top:8px">AI hanya menjelaskan data yang tersedia. Harga Yahoo Finance bisa tertunda; AI memerlukan GEMINI_API_KEY; direktori dan harga referensi memakai ZAPI_API_KEY di server; AI memerlukan GEMINI_API_KEY.</div>
 </div>
-<div class="card"><div class="head"><div><b>IDX Stock Universe</b><div class="tiny">Direktori emiten · pencarian kode dan nama perusahaan</div></div><span class="pill" id="stockCount">Memuat direktori…</span></div><div class="toolbar"><input id="stockSearch" class="field" style="flex:1;min-width:220px" placeholder="Cari kode atau nama emiten, contoh BBCA / Bank Central Asia…" autocomplete="off"><select id="stockSort" class="field"><option value="ticker">Kode A–Z</option><option value="name">Nama A–Z</option></select><button class="action" id="stockSearchBtn">Cari</button><button class="btn" id="stockRefreshBtn">↻ Refresh</button></div><div class="tiny" id="stockMeta" style="margin:0 0 10px">Direktori perusahaan dimuat dari sumber eksternal. Harga saham membutuhkan feed pasar terpisah.</div><div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>NAMA EMITEN</th><th>SEKTOR</th><th>HARGA</th><th>PERUBAHAN</th><th>AKSI</th></tr></thead><tbody id="stockRows"><tr><td colspan="6" class="empty">Memuat direktori emiten…</td></tr></tbody></table></div><div class="toolbar" style="justify-content:center"><button class="action" id="stockMoreBtn" style="display:none">Muat lebih banyak</button></div><p class="tiny">Harga referensi Yahoo Finance dimuat untuk 10 hasil teratas setelah pencarian; data dapat tertunda. Klasifikasi sektor hanya ditampilkan jika disediakan sumber. Harga real-time resmi memerlukan penyedia data berlisensi.</p><div class="tiny">Sumber direktori: <a href="https://idxapi.io/docs" target="_blank" rel="noopener" style="color:#d6ad55">IDXAPI · daftar perusahaan BEI ↗</a></div></div></section>
+<div class="card"><div class="head"><div><b>IDX Stock Universe</b><div class="tiny">Direktori emiten · pencarian kode dan nama perusahaan</div></div><span class="pill" id="stockCount">Memuat direktori…</span></div><div class="toolbar"><input id="stockSearch" class="field" style="flex:1;min-width:220px" placeholder="Cari kode atau nama emiten, contoh BBCA / Bank Central Asia…" autocomplete="off"><select id="stockSort" class="field"><option value="ticker">Kode A–Z</option><option value="name">Nama A–Z</option></select><button class="action" id="stockSearchBtn">Cari</button><button class="btn" id="stockRefreshBtn">↻ Refresh</button></div><div class="tiny" id="stockMeta" style="margin:0 0 10px">Direktori perusahaan dimuat dari sumber eksternal. Harga saham membutuhkan feed pasar terpisah.</div><div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>NAMA EMITEN</th><th>SEKTOR</th><th>HARGA</th><th>PERUBAHAN</th><th>AKSI</th></tr></thead><tbody id="stockRows"><tr><td colspan="6" class="empty">Memuat direktori emiten…</td></tr></tbody></table></div><div class="toolbar" style="justify-content:center"><button class="action" id="stockMoreBtn" style="display:none">Muat lebih banyak</button></div><p class="tiny">Harga ringkasan perdagangan BEI dimuat dari Zapi untuk hasil pencarian; waktu data mengikuti sumber. Klasifikasi sektor hanya ditampilkan jika disediakan sumber. Harga real-time resmi memerlukan penyedia data berlisensi.</p><div class="tiny">Sumber direktori & quote: <a href="https://zapi.ink/api/finance/idx/securities" target="_blank" rel="noopener" style="color:#d6ad55">Zapi · IDX Securities ↗</a> · <a href="https://zapi.ink/api/finance/idx/stock-summary" target="_blank" rel="noopener" style="color:#d6ad55">Stock Summary ↗</a></div></div></section>
 
-<section class="view" id="watchlist"><div class="card"><div class="head"><b>My Watchlist</b><span>TERSIMPAN DI BROWSER INI</span></div><div class="toolbar"><input id="watchInput" class="field" style="flex:1;min-width:220px" placeholder="Cari kode atau nama emiten, contoh BBCA / Bank Central Asia" autocomplete="off"><button class="action" id="addWatch">+ Tambah</button></div><div id="watchSearchResults" class="feed" style="margin-bottom:12px"></div><div id="watchRows"><div class="empty">Watchlist kamu masih kosong. Tambahkan kode saham untuk membuat daftar pantauan.</div></div><p class="tiny">Watchlist menyimpan kode yang kamu pilih di browser ini. Harga dan perubahan akan terisi setelah konektor harga saham diaktifkan.</p></div></section>
+<section class="view" id="watchlist"><div class="card"><div class="head"><b>My Watchlist</b><span>TERSIMPAN DI BROWSER INI</span></div><div class="toolbar"><input id="watchInput" class="field" style="flex:1;min-width:220px" placeholder="Cari kode atau nama emiten, contoh BBCA / Bank Central Asia" autocomplete="off"><button class="action" id="addWatch">+ Tambah</button></div><div id="watchSearchResults" class="feed" style="margin-bottom:12px"></div><div id="watchRows"><div class="empty">Watchlist kamu masih kosong. Tambahkan kode saham untuk membuat daftar pantauan.</div></div><p class="tiny">Watchlist menyimpan kode yang kamu pilih di browser ini. Harga dan perubahan dimuat otomatis dari ringkasan perdagangan Zapi jika tersedia.</p></div></section>
 
 <section class="view" id="news"><div class="card"><div class="head"><b>Live Market News</b><span>AGREGASI RSS · BUKAN PENGUMUMAN RESMI</span></div><div class="toolbar"><button class="filter active" data-filter="all">Semua</button><button class="filter" data-filter="ihsg">IHSG & Pasar</button><button class="filter" data-filter="bank">Perbankan</button><button class="filter" data-filter="energy">Energi & Komoditas</button><button class="filter" data-filter="corporate">Aksi Korporasi</button><button class="action" id="refreshNews">Muat ulang</button></div><div id="newsFeed" class="feed"><div class="empty">Memuat berita…</div></div></div></section>
 
@@ -211,34 +211,47 @@ async function loadVisibleStockQuotes(){
  const symbols=rows.map(x=>x.ticker+'.JK');
  try{
   const r=await fetch('/api/market/quote?symbol='+symbols.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
+  if(!r.ok)throw Error(j.message||'HTTP '+r.status);
   for(const quote of (j.data||[])){
-   if(quote.status!=='ok')continue;
-   const ticker=quote.symbol.replace(/\.JK$/,'');
+   const ticker=quote.symbol.replace(/\\.JK$/,'');
    const price=document.querySelector('[data-stock-price="'+ticker+'"]');
    const change=document.querySelector('[data-stock-change="'+ticker+'"]');
-   if(price)price.textContent=quote.price==null?'—':Number(quote.price).toLocaleString('id-ID');
-   if(change){change.textContent=quote.changePct==null?'—':(quote.changePct>=0?'+':'')+quote.changePct.toFixed(2)+'%';change.style.color=quote.changePct>=0?'#42c98a':'#ef7777'}
+   if(price)price.textContent=quote.status==='ok'&&quote.price!=null?Number(quote.price).toLocaleString('id-ID'):'—';
+   if(change){change.textContent=quote.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote.changePct>=0?'#42c98a':'#ef7777'}
   }
- }catch(e){console.warn('Stock reference quotes unavailable',e)}
+ }catch(e){console.warn('Zapi IDX quotes unavailable',e);const meta=document.getElementById('stockMeta');if(meta)meta.textContent='Direktori tersedia, tetapi quote belum dapat dimuat: '+e.message}
+}
+async function loadWatchQuotes(){
+ const list=getWatch();if(!list.length)return;
+ try{
+  const symbols=list.slice(0,10).map(x=>x+'.JK');
+  const r=await fetch('/api/market/quote?symbol='+symbols.map(encodeURIComponent).join(','),{cache:'no-store'}),j=await r.json();
+  for(const quote of (j.data||[])){
+   const ticker=quote.symbol.replace(/\\.JK$/,'');
+   const el=document.querySelector('[data-watch-price="'+ticker+'"]');
+   if(el)el.textContent=quote.status==='ok'&&quote.price!=null?Number(quote.price).toLocaleString('id-ID')+' IDR · '+(quote.changePct==null?'—':(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%'):'Quote belum tersedia';
+  }
+ }catch(e){console.warn('Watchlist quotes unavailable',e)}
 }
 async function loadStocks(){
- const body=document.getElementById('stockRows');body.innerHTML='<tr><td colspan="6" class="empty">Mengambil direktori emiten…</td></tr>';
- document.getElementById('stockMeta').textContent='Menghubungkan ke direktori perusahaan…';
+ const body=document.getElementById('stockRows');body.innerHTML='<tr><td colspan="6" class="empty">Mengambil direktori emiten dari Zapi…</td></tr>';
+ document.getElementById('stockMeta').textContent='Menghubungkan ke Zapi IDX Securities…';
  try{
-  const response=await fetch('/api/stocks',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
-  const payload=await response.json();if(!Array.isArray(payload.data)||!payload.data.length)throw new Error('Direktori kosong');
-  stockUniverse=payload.data;stockVisible=60;renderStocks();renderWatch();loadVisibleStockQuotes();
+  const response=await fetch('/api/stocks',{cache:'no-store'});const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.message||payload.hint||'HTTP '+response.status);
+  if(!Array.isArray(payload.data)||!payload.data.length)throw new Error(payload.message||'Direktori Zapi kosong');
+  stockUniverse=payload.data;stockVisible=60;renderStocks();renderWatch();loadVisibleStockQuotes();loadWatchQuotes();
   try{localStorage.setItem('daffafx-idx-directory-v1',JSON.stringify({data:payload.data,source:payload.source,updatedAt:payload.updatedAt}))}catch(e){}
-  document.getElementById('stockMeta').textContent='Sumber: '+payload.source+' · '+payload.count.toLocaleString('id-ID')+' emiten · diperiksa '+new Date(payload.updatedAt).toLocaleString('id-ID')+'. Data identitas emiten, bukan harga real-time.';
+  document.getElementById('stockMeta').textContent='Sumber: '+payload.source+' · '+payload.count.toLocaleString('id-ID')+' emiten · data direktori diperiksa '+new Date(payload.updatedAt).toLocaleString('id-ID')+'. '+(payload.note||'');
  }catch(err){
   let cached=null;try{cached=JSON.parse(localStorage.getItem('daffafx-idx-directory-v1')||'null')}catch(e){}
   if(cached&&Array.isArray(cached.data)&&cached.data.length){
-   stockUniverse=cached.data;stockVisible=60;renderStocks();renderWatch();loadVisibleStockQuotes();
-   document.getElementById('stockMeta').textContent='Koneksi sumber sedang gagal. Menampilkan cache terakhir dari '+(cached.source||'direktori emiten')+' · '+new Date(cached.updatedAt).toLocaleString('id-ID')+'. Data cache bukan pembaruan terbaru.';
+   stockUniverse=cached.data;stockVisible=60;renderStocks();renderWatch();loadVisibleStockQuotes();loadWatchQuotes();
+   document.getElementById('stockMeta').textContent='Koneksi Zapi gagal: '+err.message+' · Menampilkan cache lama dari '+(cached.source||'direktori emiten')+' · '+new Date(cached.updatedAt).toLocaleString('id-ID')+'.';
   }else{
    document.getElementById('stockCount').textContent='Tidak tersedia';
-   body.innerHTML='<tr><td colspan="6" class="empty">Direktori emiten gagal dimuat. Periksa koneksi lalu tekan Refresh. Tidak ada data contoh yang ditampilkan.</td></tr>';
-   document.getElementById('stockMeta').textContent='Koneksi direktori gagal. Harga dan sektor tetap tidak diisi tanpa sumber.';
+   body.innerHTML='<tr><td colspan="6" class="empty">Direktori belum dapat dimuat: '+safe(err.message)+'</td></tr>';
+   document.getElementById('stockMeta').textContent='Periksa ZAPI_API_KEY pada Vercel Production, pastikan key aktif, lalu redeploy. Detail: '+err.message;
   }
  }
 }
