@@ -23,7 +23,7 @@
  <div class="head"><div><b>DAFFAFX AI · EMITEN INTELLIGENCE</b><div class="tiny">Cari emiten dengan bahasa biasa dan minta analisis berbasis data yang berhasil diambil.</div></div><span class="pill">GEMINI AI</span></div>
  <div class="toolbar"><input id="aiSymbol" class="field" style="width:130px" placeholder="Kode/nama emiten, mis. BBCA"><input id="aiQuestion" class="field" style="flex:1;min-width:220px" placeholder="Contoh: analisis fundamental, risiko, dan faktor yang perlu dipantau…"><button class="action" id="aiDiscover">Cari emiten dengan AI</button><button class="action" id="aiAnalyze">Analisis AI</button></div>
  <div id="aiResult" class="notice" style="margin:0;display:none;white-space:pre-wrap"></div>
- <div class="tiny" style="margin-top:8px">AI hanya menjelaskan data yang tersedia. Harga Yahoo Finance bisa tertunda; AI memerlukan GEMINI_API_KEY; direktori dan harga referensi memakai ZAPI_API_KEY di server; AI memerlukan GEMINI_API_KEY.</div>
+ <div class="tiny" style="margin-top:8px">AI hanya menjelaskan data yang tersedia. Profil emiten, sektor, dan harga referensi diambil dari Zapi/BEI; AI memakai GEMINI_API_KEY. Data fundamental hanya dianalisis jika sumber laporannya berhasil diambil.</div>
 </div>
 <div class="card"><div class="head"><div><b>IDX Stock Universe</b><div class="tiny">Direktori emiten · pencarian kode dan nama perusahaan</div></div><span class="pill" id="stockCount">Memuat direktori…</span></div><div class="toolbar"><input id="stockSearch" class="field" style="flex:1;min-width:220px" placeholder="Cari kode atau nama emiten, contoh BBCA / Bank Central Asia…" autocomplete="off"><select id="stockSort" class="field"><option value="ticker">Kode A–Z</option><option value="name">Nama A–Z</option></select><button class="action" id="stockSearchBtn">Cari</button><button class="btn" id="stockRefreshBtn">↻ Refresh</button></div><div class="tiny" id="stockMeta" style="margin:0 0 10px">Direktori perusahaan dimuat dari sumber eksternal. Harga saham membutuhkan feed pasar terpisah.</div><div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>NAMA EMITEN</th><th>SEKTOR</th><th>HARGA</th><th>PERUBAHAN</th><th>AKSI</th></tr></thead><tbody id="stockRows"><tr><td colspan="6" class="empty">Memuat direktori emiten…</td></tr></tbody></table></div><div class="toolbar" style="justify-content:center"><button class="action" id="stockMoreBtn" style="display:none">Muat lebih banyak</button></div><p class="tiny">Harga ringkasan perdagangan BEI dimuat dari Zapi untuk hasil pencarian; waktu data mengikuti sumber. Klasifikasi sektor hanya ditampilkan jika disediakan sumber. Harga real-time resmi memerlukan penyedia data berlisensi.</p><div class="tiny">Sumber direktori & quote: <a href="https://zapi.ink/api/finance/idx/securities" target="_blank" rel="noopener" style="color:#d6ad55">Zapi · IDX Securities ↗</a> · <a href="https://zapi.ink/api/finance/idx/stock-summary" target="_blank" rel="noopener" style="color:#d6ad55">Stock Summary ↗</a></div></div></section>
 
@@ -191,7 +191,7 @@ function getWatch(){try{const v=JSON.parse(localStorage.getItem(storeKey)||'[]')
 function watchCompany(symbol){return (stockUniverse||[]).find(x=>x.ticker===symbol)}
 function renderWatch(){
  const list=getWatch(),box=document.getElementById('watchRows');
- box.innerHTML=list.length?'<div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>NAMA EMITEN</th><th>SEKTOR</th><th>HARGA</th><th>PERUBAHAN</th><th>AKSI</th></tr></thead><tbody>'+list.map(x=>{const c=watchCompany(x);return '<tr><td><b>'+safe(x)+'</b></td><td>'+safe(c?.name||'Nama emiten belum tersedia')+'</td><td data-watch-sector="'+safe(x)+'">'+safe(c?.sector||'Memuat sektor…')+'</td><td data-watch-price="'+safe(x)+'">Memuat harga…</td><td data-watch-change="'+safe(x)+'">—</td><td><button class="action" data-watch-ai="'+safe(x)+'" data-company="'+safe(c?.name||'')+'">AI</button> <button class="btn" data-remove="'+safe(x)+'">Hapus</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">Watchlist kamu masih kosong. Cari emiten berdasarkan kode atau nama di atas.</div>';
+ box.innerHTML=list.length?'<div class="tablewrap"><table class="table"><thead><tr><th>KODE</th><th>NAMA EMITEN</th><th>SEKTOR</th><th>HARGA</th><th>PERUBAHAN</th><th>AKSI</th></tr></thead><tbody>'+list.map(x=>{const c=watchCompany(x);return '<tr><td><b>'+safe(x)+'</b></td><td>'+safe(c?.name||'Nama emiten belum tersedia')+'</td><td data-watch-sector="'+safe(x)+'">'+safe(c?.sector?(c.sector+(c.subsector?' · '+c.subsector:'')):'Memuat sektor…')+'</td><td data-watch-price="'+safe(x)+'">Memuat harga…</td><td data-watch-change="'+safe(x)+'">—</td><td><button class="action" data-watch-ai="'+safe(x)+'" data-company="'+safe(c?.name||'')+'">AI</button> <button class="btn" data-remove="'+safe(x)+'">Hapus</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">Watchlist kamu masih kosong. Cari emiten berdasarkan kode atau nama di atas.</div>';
  document.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{localStorage.setItem(storeKey,JSON.stringify(getWatch().filter(x=>x!==b.dataset.remove)));renderWatch()}));
  document.querySelectorAll('[data-watch-ai]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('aiSymbol').value=b.dataset.watchAi;document.getElementById('aiQuestion').value='Analisis kondisi saham, profil bisnis, fundamental, peluang, risiko, dan data yang perlu dipantau.';runAiAnalysis(b.dataset.watchAi,b.dataset.company)}));
 }
@@ -240,7 +240,7 @@ function renderStocks(){
  rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):a.ticker.localeCompare(b.ticker));
  document.getElementById('stockCount').textContent=rows.length.toLocaleString('id-ID')+' emiten';
  const shown=rows.slice(0,stockVisible);
- document.getElementById('stockRows').innerHTML=shown.length?shown.map(x=>'<tr><td><b>'+safe(x.ticker)+'</b></td><td>'+safe(x.name)+'</td><td data-stock-sector="'+safe(x.ticker)+'">'+safe(x.sector||'Memuat sektor…')+'</td><td data-stock-price="'+safe(x.ticker)+'">Memuat harga…</td><td data-stock-change="'+safe(x.ticker)+'">—</td><td><button class="action" data-stock-ai="'+safe(x.ticker)+'" data-company="'+safe(x.name)+'">AI</button> <button class="btn" data-stock-watch="'+safe(x.ticker)+'">+ Pantau</button></td></tr>').join(''):'<tr><td colspan="6" class="empty">Tidak ditemukan emiten yang cocok dengan "'+safe(q)+'".</td></tr>';
+ document.getElementById('stockRows').innerHTML=shown.length?shown.map(x=>'<tr><td><b>'+safe(x.ticker)+'</b></td><td>'+safe(x.name)+'</td><td data-stock-sector="'+safe(x.ticker)+'">'+safe(x.sector?(x.sector+(x.subsector?' · '+x.subsector:'')):'Memuat sektor…')+'</td><td data-stock-price="'+safe(x.ticker)+'">Memuat harga…</td><td data-stock-change="'+safe(x.ticker)+'">—</td><td><button class="action" data-stock-ai="'+safe(x.ticker)+'" data-company="'+safe(x.name)+'">AI</button> <button class="btn" data-stock-watch="'+safe(x.ticker)+'">+ Pantau</button></td></tr>').join(''):'<tr><td colspan="6" class="empty">Tidak ditemukan emiten yang cocok dengan "'+safe(q)+'".</td></tr>';
  document.querySelectorAll('[data-stock-watch]').forEach(b=>b.addEventListener('click',()=>{addWatchSymbol(b.dataset.stockWatch);renderWatch();loadWatchQuotes();b.textContent='✓ Tersimpan';b.disabled=true}));
  document.querySelectorAll('[data-stock-ai]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('aiSymbol').value=b.dataset.stockAi;document.getElementById('aiQuestion').value='Jelaskan kondisi emiten, fundamental, peluang, risiko, dan faktor yang memengaruhi saham ini.';runAiAnalysis(b.dataset.stockAi,b.dataset.company)}));
  const more=document.getElementById('stockMoreBtn');more.style.display=rows.length>stockVisible?'inline-block':'none';more.textContent='Muat 12 emiten berikutnya ('+(rows.length-stockVisible).toLocaleString('id-ID')+' tersisa)';
@@ -249,7 +249,7 @@ async function loadVisibleStockQuotes(){
  const q=(document.getElementById('stockSearch').value||'').trim().toLowerCase();
  const rows=stockUniverse.filter(x=>!q||x.ticker.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)).slice(0,stockVisible);
  if(!rows.length)return;
- loadStockProfiles([...rows.map(x=>x.ticker),...getWatch()]);
+ loadStockProfiles([...getWatch(),...rows.map(x=>x.ticker)]);
  try{
   const j=await getQuoteSnapshot(),map=new Map((j.data||[]).map(x=>[String(x.symbol||'').replace(/\.JK$/i,''),x]));
   for(const item of rows){
@@ -268,7 +268,7 @@ async function loadWatchQuotes(){
    const quote=map.get(ticker),price=document.querySelector('[data-watch-price="'+ticker+'"]'),change=document.querySelector('[data-watch-change="'+ticker+'"]');
    if(price)price.textContent=quote?.status==='ok'&&quote.price!=null?'Rp '+Number(quote.price).toLocaleString('id-ID'):'Tidak tersedia';
    if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
-   const sector=document.querySelector('[data-watch-sector="'+ticker+'"]');if(sector)sector.textContent=stockUniverse.find(x=>x.ticker===ticker)?.sector||'Belum tersedia dari profil';
+   const sector=document.querySelector('[data-watch-sector="'+ticker+'"]');const issuer=stockUniverse.find(x=>x.ticker===ticker);if(sector)sector.textContent=issuer?.sector?(issuer.sector+(issuer.subsector?' · '+issuer.subsector:'')):'Belum tersedia dari profil';
   }
  }catch(e){console.warn('Watchlist quotes unavailable',e)}
 }
@@ -309,8 +309,10 @@ async function runAiAnalysis(symbol,company=''){
  try{
   const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({symbol,company,question:document.getElementById('aiQuestion').value})});
   const j=await r.json();if(!r.ok)throw Error(j.message||'Analisis gagal');
-  const q=j.quote?'\n\nHARGA REFERENSI: '+(j.quote.price??'—')+' '+(j.quote.currency||'IDR')+' · '+(j.quote.changePct==null?'perubahan —':j.quote.changePct.toFixed(2)+'%')+' · '+(j.quote.marketTime||'waktu tidak tersedia'):'\n\nHARGA: Belum tersedia — AI tidak membuat angka.';
-  box.textContent=j.answer+q+'\n\nSumber: '+j.sourceNote+'\nDiperiksa: '+new Date(j.updatedAt).toLocaleString('id-ID');
+  const p=j.issuerProfile||{};
+  const profile=p.status==='available'?'\n\nPROFIL: '+(p.sector||'Sektor tidak tersedia')+(p.subsector?' · '+p.subsector:'')+(p.board?' · Papan '+p.board:''):'';
+  const q=j.quote?'\n\nHARGA REFERENSI: Rp '+(j.quote.price==null?'—':Number(j.quote.price).toLocaleString('id-ID'))+' · PERUBAHAN: '+(j.quote.changePct==null?'—':(j.quote.changePct>=0?'+':'')+Number(j.quote.changePct).toFixed(2)+'%')+' · VOLUME: '+(j.quote.volume==null?'—':Number(j.quote.volume).toLocaleString('id-ID'))+' · WAKTU DATA: '+(j.quote.marketTime||'tidak tersedia'):'\n\nHARGA: Belum tersedia — AI tidak membuat angka.';
+  box.textContent=j.answer+profile+q+'\n\nSumber: '+j.sourceNote+'\nDiperiksa: '+new Date(j.updatedAt).toLocaleString('id-ID');
  }catch(e){box.textContent='AI belum dapat menganalisis: '+e.message+'\nPastikan GEMINI_API_KEY dan GEMINI_MODEL sudah diatur di Vercel, lalu deployment terbaru sudah aktif.'}
  finally{button.disabled=false;button.textContent='Analisis AI'}
 }
