@@ -9,9 +9,14 @@ const pick = (obj, names) => {
   return null;
 };
 async function fetchProfile(code, key) {
-  const response = await fetch("https://api.zapi.ink/v1/finance:idx/company-profile?code=" + encodeURIComponent(code), {
-    headers: { "x-api-key": key, accept: "application/json" }
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  let response;
+  try {
+    response = await fetch("https://api.zapi.ink/v1/finance:idx/company-profile?code=" + encodeURIComponent(code), {
+      headers: { "x-api-key": key, accept: "application/json" }, signal: controller.signal
+    });
+  } finally { clearTimeout(timer); }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Zapi HTTP " + response.status + " untuk " + code);
   const p = body?.data?.data && !Array.isArray(body.data.data) ? body.data.data : body?.data;
