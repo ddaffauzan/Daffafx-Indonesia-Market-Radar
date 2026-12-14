@@ -23,35 +23,86 @@ const series = [
   {country:"JPN",group:"Global",name:"Pertumbuhan PDB Jepang",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
   {country:"IND",group:"Global",name:"Pertumbuhan PDB India",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
   {country:"DEU",group:"Global",name:"Pertumbuhan PDB Jerman",code:"NY.GDP.MKTP.KD.ZG",unit:"%"},
-  {country:"USA",group:"Global",name:"Utang pemerintah AS",code:"GC.DOD.TOTL.GD.ZS",unit:"% PDB"},
   {country:"CHN",group:"Global",name:"Inflasi China",code:"FP.CPI.TOTL.ZG",unit:"%"},
   {country:"JPN",group:"Global",name:"Inflasi Jepang",code:"FP.CPI.TOTL.ZG",unit:"%"},
   {country:"IND",group:"Global",name:"Inflasi India",code:"FP.CPI.TOTL.ZG",unit:"%"}
 ];
-const fmt = (v,u) => {
-  if(v===null || !Number.isFinite(Number(v))) return "—";
-  const n=Number(v);
-  if(u==="USD") return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(n);
-  return new Intl.NumberFormat("id-ID",{maximumFractionDigits:2}).format(n)+(u==="%"?"%":u==="% PDB"?"% PDB":"");
+
+const fmt = (value, unit) => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+  const n = Number(value);
+  if (unit === "USD") return new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", notation:"compact", maximumFractionDigits:2}).format(n);
+  if (unit === "orang") return new Intl.NumberFormat("id-ID", {notation:"compact", maximumFractionDigits:2}).format(n);
+  return new Intl.NumberFormat("id-ID", {maximumFractionDigits:2}).format(n) + (unit === "%" ? "%" : unit === "% PDB" ? "% PDB" : "");
 };
-export default async function handler(req,res){
-  res.setHeader("Content-Type","application/json; charset=utf-8");
-  res.setHeader("Cache-Control","s-maxage=21600, stale-while-revalidate=43200");
-  const results=await Promise.all(series.map(async s=>{
-    const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),5000);
-    try{
-      const url="https://api.worldbank.org/v2/country/"+s.country+"/indicator/"+s.code+"?format=json&mrnev=1&per_page=100";
-      const r=await fetch(url,{signal:controller.signal,headers:{"accept":"application/json","user-agent":"DaffaFxIndonesiaMarketRadar/1.0"}});
-      if(!r.ok) throw new Error("World Bank HTTP "+r.status);
-      const body=await r.json();
-      const rows=Array.isArray(body)&&Array.isArray(body[1])?body[1]:[];
-      const latest=rows.find(x=>x.value!==null&&x.value!==undefined&&Number.isFinite(Number(x.value)));
-      return {...s,value:latest?.value??null,period:latest?.date??null,display:fmt(latest?.value??null,s.unit),source:"World Bank Open Data",sourceUrl:"https://data.worldbank.org/indicator/"+s.code+"?locations="+s.country,status:latest?"available":"no_observation"};
-    }catch(e){
-      return {...s,value:null,period:null,display:"—",source:"World Bank Open Data",sourceUrl:"https://data.worldbank.org/indicator/"+s.code+"?locations="+s.country,status:e.name==="AbortError"?"timeout":"temporarily_unavailable"};
-    }finally{clearTimeout(timeout)}
-  }));
-  const available=results.filter(x=>x.status==="available").length;
-  res.status(200).json({status:available?"partial_or_ok":"upstream_unavailable",provider:"World Bank Open Data API",updatedAt:new Date().toISOString(),frequency:"Tahunan; bukan data intraday",available,total:results.length,data:results,note:"Nilai menampilkan observasi non-kosong terbaru yang tersedia dari World Bank. Untuk inflasi bulanan, kemiskinan resmi terbaru, BI-Rate, pengangguran per rilis BPS, dan statistik nasional rinci, aktifkan BPS_API_KEY serta verifikasi seri BI/BPS."});
+
+async function fetchCountry(country, codes) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
+  try {
+    const path = codes.map(encodeURIComponent).join(";");
+    const url = "https://api.worldbank.org/v2/country/" + country + "/indicator/" + path + "?format=json&mrnev=1&per_page=1000";
+    const response = await fetch(url, {signal:controller.signal, headers:{accept:"application/json", "user-agent":"DaffaFxIndonesiaMarketRadar/3.0"}});
+    if (!response.ok) throw new Error("World Bank HTTP " + response.status);
+    const body = await response.json();
+    if (!Array.isArray(body) || !Array.isArray(body[1])) throw new Error("World Bank mengembalikan format data yang tidak dikenal");
+    const latest = new Map();
+    for (const row of body[1]) {
+      const code = row?.indicator?.id;
+      if (code && row.value !== null && row.value !== undefined && Number.isFinite(Number(row.value)) && !latest.has(code)) {
+        latest.set(code, {value:Number(row.value), period:String(row.date || "")});
+      }
+    }
+    return {latest, error:null};
+  } catch (error) {
+    return {latest:new Map(), error:error.name === "AbortError" ? "timeout" : String(error.message || error)};
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "s-maxage=21600, stale-while-revalidate=43200");
+
+  const groups = new Map();
+  for (const item of series) {
+    if (!groups.has(item.country)) groups.set(item.country, new Set());
+    groups.get(item.country).add(item.code);
+  }
+  const countryResults = new Map(await Promise.all([...groups.entries()].map(async ([country, codes]) => [
+    country, await fetchCountry(country, [...codes])
+  ])));
+
+  const data = series.map(item => {
+    const result = countryResults.get(item.country);
+    const observation = result?.latest.get(item.code);
+    const available = Boolean(observation);
+    const error = result?.error || "";
+    return {
+      ...item,
+      value: observation?.value ?? null,
+      period: observation?.period ?? null,
+      display: fmt(observation?.value ?? null, item.unit),
+      source: "World Bank Open Data",
+      sourceUrl: "https://data.worldbank.org/indicator/" + item.code + "?locations=" + item.country,
+      status: available ? "available" : error === "timeout" ? "timeout" : error ? "temporarily_unavailable" : "no_observation",
+      error: available ? null : error || null
+    };
+  });
+
+  const available = data.filter(item => item.status === "available").length;
+  const failedCountries = [...countryResults.entries()].filter(([, result]) => result.error).map(([country, result]) => ({country, error:result.error}));
+  return res.status(200).json({
+    status: available ? (available === data.length ? "ok" : "partial_or_ok") : "upstream_unavailable",
+    provider: "World Bank Open Data API",
+    updatedAt: new Date().toISOString(),
+    frequency: "Tahunan; bukan data intraday",
+    available,
+    total: data.length,
+    countriesChecked: countryResults.size,
+    failedCountries,
+    data,
+    note: "Mengambil observasi non-kosong terbaru per indikator. Data World Bank bersifat historis/tahunan; untuk inflasi bulanan, BI-Rate, rilis kemiskinan/pengangguran terbaru dan tabel rinci BPS, aktifkan BPS_API_KEY dan konektor BI resmi."
+  });
 }
