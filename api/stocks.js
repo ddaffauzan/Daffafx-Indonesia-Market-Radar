@@ -55,7 +55,7 @@ async function fetchZapi(path, timeoutMs = 12000) {
 }
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "s-maxage=21600, stale-while-revalidate=43200");
+  res.setHeader("Cache-Control", "s-maxage=86400, stale-while-revalidate=172800");
   if (req.method !== "GET") return res.status(405).json({ status: "error", message: "Gunakan GET." });
   try {
     const payload = await fetchZapi("securities?length=1000&start=0");
