@@ -36,49 +36,46 @@ const fmt = (value, unit) => {
   return new Intl.NumberFormat("id-ID", {maximumFractionDigits:2}).format(n) + (unit === "%" ? "%" : unit === "% PDB" ? "% PDB" : "");
 };
 
-async function fetchCountry(country, codes) {
+async function fetchObservation(country, code) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 6500);
+  const timeout = setTimeout(() => controller.abort(), 9000);
   try {
-    const path = codes.map(encodeURIComponent).join(";");
-    const url = "https://api.worldbank.org/v2/country/" + country + "/indicator/" + path + "?format=json&source=2&mrnev=1&per_page=1000";
-    const response = await fetch(url, {signal:controller.signal, headers:{accept:"application/json", "user-agent":"DaffaFxIndonesiaMarketRadar/3.0"}});
+    const url = "https://api.worldbank.org/v2/country/" + encodeURIComponent(country) + "/indicator/" + encodeURIComponent(code) + "?format=json&source=2&mrnev=1&per_page=1";
+    const response = await fetch(url, { signal: controller.signal, headers: { accept: "application/json", "user-agent": "DaffaFxIndonesiaMarketRadar/3.1" } });
     if (!response.ok) throw new Error("World Bank HTTP " + response.status);
     const body = await response.json();
-    if (!Array.isArray(body) || !Array.isArray(body[1])) throw new Error("World Bank mengembalikan format data yang tidak dikenal");
-    const latest = new Map();
-    for (const row of body[1]) {
-      const code = row?.indicator?.id;
-      if (code && row.value !== null && row.value !== undefined && Number.isFinite(Number(row.value)) && !latest.has(code)) {
-        latest.set(code, {value:Number(row.value), period:String(row.date || "")});
-      }
-    }
-    return {latest, error:null};
+    if (!Array.isArray(body) || !Array.isArray(body[1])) throw new Error("Format World Bank tidak dikenal");
+    const row = body[1].find(item => item && item.value !== null && item.value !== undefined && Number.isFinite(Number(item.value)));
+    return { value: row ? Number(row.value) : null, period: row ? String(row.date || "") : null, error: null };
   } catch (error) {
-    return {latest:new Map(), error:error.name === "AbortError" ? "timeout" : String(error.message || error)};
-  } finally {
-    clearTimeout(timeout);
-  }
+    return { value: null, period: null, error: error.name === "AbortError" ? "timeout" : String(error.message || error) };
+  } finally { clearTimeout(timeout); }
 }
-
+async function mapLimit(items, limit, worker) {
+  const output = new Array(items.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      output[index] = await worker(items[index]);
+    }
+  }));
+  return output;
+}
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "s-maxage=21600, stale-while-revalidate=43200");
 
-  const groups = new Map();
-  for (const item of series) {
-    if (!groups.has(item.country)) groups.set(item.country, new Set());
-    groups.get(item.country).add(item.code);
-  }
-  const countryResults = new Map(await Promise.all([...groups.entries()].map(async ([country, codes]) => [
-    country, await fetchCountry(country, [...codes])
-  ])));
-
+  const unique = [...new Map(series.map(item => [item.country + "|" + item.code, { country: item.country, code: item.code }])).values()];
+  const observations = await mapLimit(unique, 8, async item => ({
+    key: item.country + "|" + item.code,
+    result: await fetchObservation(item.country, item.code)
+  }));
+  const lookup = new Map(observations.map(item => [item.key, item.result]));
   const data = series.map(item => {
-    const result = countryResults.get(item.country);
-    const observation = result?.latest.get(item.code);
+    const observation = lookup.get(item.country + "|" + item.code);
     const available = Boolean(observation);
-    const error = result?.error || "";
+    const error = observation?.error || "";
     return {
       ...item,
       value: observation?.value ?? null,
@@ -92,7 +89,7 @@ export default async function handler(req, res) {
   });
 
   const available = data.filter(item => item.status === "available").length;
-  const failedCountries = [...countryResults.entries()].filter(([, result]) => result.error).map(([country, result]) => ({country, error:result.error}));
+  const failedCountries = observations.filter(item => item.result.error).map(item => ({series:item.key, error:item.result.error}));
   return res.status(200).json({
     status: available ? (available === data.length ? "ok" : "partial_or_ok") : "upstream_unavailable",
     provider: "World Bank Open Data API",
@@ -100,7 +97,7 @@ export default async function handler(req, res) {
     frequency: "Tahunan; bukan data intraday",
     available,
     total: data.length,
-    countriesChecked: countryResults.size,
+    seriesChecked: unique.length,
     failedCountries,
     data,
     note: "Mengambil observasi non-kosong terbaru per indikator. Data World Bank bersifat historis/tahunan; untuk inflasi bulanan, BI-Rate, rilis kemiskinan/pengangguran terbaru dan tabel rinci BPS, aktifkan BPS_API_KEY dan konektor BI resmi."
