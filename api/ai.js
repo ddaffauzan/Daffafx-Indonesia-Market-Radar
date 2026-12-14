@@ -52,7 +52,7 @@ async function getFundamentals(symbol) {
 async function getQuote(symbol) {
   const key = process.env.ZAPI_API_KEY;
   if (!key) throw new Error("ZAPI_API_KEY belum disetel di Vercel.");
-  const code = symbol.replace(/\\.JK$/i, "").toUpperCase();
+  const code = symbol.replace(/\.JK$/i, "").toUpperCase();
   const url = "https://api.zapi.ink/v1/finance:idx/stock-summary?length=10&start=0&code=" + encodeURIComponent(code);
   const payload = await fetchJson(url, { headers: { "x-api-key": key, accept: "application/json" } }, 5000);
   const rows = payload?.data?.data || payload?.data?.items || [];
@@ -77,7 +77,7 @@ async function getQuote(symbol) {
 async function getIssuerProfile(symbol) {
   const key = process.env.ZAPI_API_KEY;
   if (!key) return { status: "not_configured" };
-  const code = symbol.replace(/\\.JK$/i, "").toUpperCase();
+  const code = symbol.replace(/\.JK$/i, "").toUpperCase();
   try {
     const payload = await fetchJson("https://api.zapi.ink/v1/finance:idx/company-profile?code=" + encodeURIComponent(code), {
       headers: { "x-api-key": key, accept: "application/json" }
