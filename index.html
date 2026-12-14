@@ -218,7 +218,7 @@ document.getElementById('watchInput').addEventListener('input',renderWatchSearch
 document.getElementById('watchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('[data-watch-pick]');if(first)first.click();else document.getElementById('addWatch').click()}});
 let stockUniverse=[],stockVisible=12,profileCache={},profilePending=new Set();
 try{profileCache=JSON.parse(localStorage.getItem('daffafx-idx-profile-cache-v1')||'{}')||{}}catch(e){profileCache={}}
-function profileFresh(ticker){const x=profileCache[ticker];return !!(x&&x.sector&&x.savedAt&&Date.now()-x.savedAt<21600000)}
+function profileFresh(ticker){const x=profileCache[ticker];return !!(x&&x.savedAt&&Date.now()-x.savedAt<21600000)}
 async function loadStockProfiles(symbols){
  const missing=[...new Set(symbols)].filter(x=>x&&!profileFresh(x)&&!profilePending.has(x)).slice(0,12);
  if(!missing.length)return;
@@ -255,7 +255,7 @@ async function loadVisibleStockQuotes(){
   for(const item of rows){
    const quote=map.get(item.ticker),price=document.querySelector('[data-stock-price="'+item.ticker+'"]'),change=document.querySelector('[data-stock-change="'+item.ticker+'"]');
    if(price)price.textContent=quote?.status==='ok'&&quote.price!=null?'Rp '+Number(quote.price).toLocaleString('id-ID'):'Tidak tersedia';
-   if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
+   if(change){change.textContent=quote?.status==='ok'&&quote.changePct!=null?(quote.change>=0?'+':'')+(quote.change==null?'':Number(quote.change).toLocaleString('id-ID')+' · ')+(quote.changePct>=0?'+':'')+Number(quote.changePct).toFixed(2)+'%':'—';change.style.color=quote?.changePct>=0?'#42c98a':'#ef7777'}
   }
  }catch(e){console.warn('IDX quotes unavailable',e);const meta=document.getElementById('stockMeta');if(meta)meta.textContent='Harga belum berhasil dimuat: '+e.message}
 }
