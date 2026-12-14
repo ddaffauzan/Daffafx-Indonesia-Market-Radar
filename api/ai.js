@@ -50,35 +50,27 @@ async function getFundamentals(symbol) {
   return { status: available ? "partial_or_ok" : "unavailable", source: "IDXAPI", available, total: results.length, results };
 }
 async function getQuote(symbol) {
-  const ticker = symbol.endsWith(".JK") ? symbol : symbol + ".JK";
-  const data = await fetchJson(
-    "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ticker) + "?range=6mo&interval=1d",
-    { headers: { "user-agent": "Mozilla/5.0 DaffaFxMarketRadar/3.0" } }, 1500
-  );
-  const result = data?.chart?.result?.[0];
-  if (!result) throw new Error(data?.chart?.error?.description || "Quote tidak tersedia");
-  const meta = result.meta || {};
-  const raw = result.indicators?.quote?.[0] || {};
-  const closes = (raw.close || []).filter(Number.isFinite);
-  const price = meta.regularMarketPrice ?? closes.at(-1) ?? null;
-  const previousClose = meta.chartPreviousClose ?? closes.at(-2) ?? null;
-  const pct = (a, b) => a != null && b != null && b !== 0 ? Number(((a / b - 1) * 100).toFixed(2)) : null;
-  const ago = n => closes.length > n ? closes[closes.length - 1 - n] : null;
-  const volumes = (raw.volume || []).filter(Number.isFinite);
+  const key = process.env.ZAPI_API_KEY;
+  if (!key) throw new Error("ZAPI_API_KEY belum disetel di Vercel.");
+  const url = "https://api.zapi.ink/v1/finance:idx/stock-summary?length=10&start=0&code=" + encodeURIComponent(symbol.replace(/\\.JK$/i, ""));
+  const data = await fetchJson(url, { headers: { "x-api-key": key, accept: "application/json" } }, 5000);
+  const rows = data?.data?.data || data?.data?.items || [];
+  const row = rows.find(item => String(item.StockCode || item.Code || "").toUpperCase() === symbol.replace(/\\.JK$/i, "").toUpperCase()) || rows[0];
+  if (!row) throw new Error("Quote emiten tidak ditemukan pada Zapi IDX stock-summary.");
+  const n = value => { const result = Number(value); return value === null || value === undefined || value === "" || !Number.isFinite(result) ? null : result; };
+  const price = n(row.Close ?? row.Last ?? row.Price);
+  const previousClose = n(row.Previous ?? row.PreviousClose ?? row.PrevClose);
+  const changePct = n(row.percentage ?? row.persen ?? row.ChangePct) ?? (price !== null && previousClose ? (price / previousClose - 1) * 100 : null);
   return {
-    symbol: meta.symbol || ticker, price, previousClose,
-    changePct: pct(price, previousClose),
-    return5SessionsPct: pct(price, ago(5)),
-    return1MonthPct: pct(price, ago(21)),
-    return3MonthsPct: pct(price, ago(63)),
-    sixMonthHigh: closes.length ? Math.max(...closes) : null,
-    sixMonthLow: closes.length ? Math.min(...closes) : null,
-    volume: volumes.at(-1) ?? null,
-    currency: meta.currency || "IDR",
-    marketTime: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
-    observations: closes.length,
-    source: "Yahoo Finance", sourceUrl: "https://finance.yahoo.com/quote/" + ticker,
-    note: "Harga referensi dapat tertunda; rentang teknikal dihitung dari candle harian yang berhasil diambil."
+    symbol: symbol.replace(/\\.JK$/i, "") + ".JK",
+    price, previousClose, changePct,
+    return5SessionsPct: null, return1MonthPct: null, return3MonthsPct: null,
+    sixMonthHigh: null, sixMonthLow: null,
+    volume: n(row.Volume), currency: "IDR",
+    marketTime: row.Date || data.timestamp || null,
+    observations: 1, source: "Zapi · IDX stock-summary",
+    sourceUrl: "https://zapi.ink/api/finance/idx/stock-summary",
+    note: "Snapshot ringkasan perdagangan IDX melalui Zapi. Riwayat teknikal multi-bulan tidak tersedia dari endpoint ini."
   };
 }
 async function gemini(prompt, maxTokens = 1800, timeoutMs = 6000) {
@@ -172,8 +164,8 @@ export default async function handler(req, res) {
     return res.status(200).json({
       status: "ok", symbol, company, quote, quoteError, fundamentals,
       model: result.model,
-      sourceNote: (quote ? "Harga referensi Yahoo Finance; dapat tertunda dan bukan feed real-time resmi BEI." : "Harga saham tidak berhasil diambil.") +
-        (fundamentals.status === "not_configured" ? " IDXAPI_API_KEY belum disetel; data fundamental belum diambil." : " Data fundamental mengikuti ketersediaan laporan dan cakupan endpoint IDXAPI."),
+      sourceNote: (quote ? "Harga ringkasan perdagangan IDX melalui Zapi; waktu data mengikuti sumber dan bukan klaim real-time resmi." : "Harga saham tidak berhasil diambil.") +
+        (fundamentals.status === "not_configured" ? " Kredensial sumber fundamental lama belum disetel; harga referensi diambil melalui Zapi." : " Data fundamental mengikuti ketersediaan laporan dan cakupan endpoint IDXAPI."),
       answer: result.answer, updatedAt: new Date().toISOString()
     });
   } catch (error) {
